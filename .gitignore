@@ -1,0 +1,192 @@
+# ==========================================
+# Signora Flutter Project - .gitignore
+# Public GitHub Repository Safe Version
+# ==========================================
+
+
+# ==============================
+# Flutter / Dart
+# ==============================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+**/flutter/ephemeral/
+**/ephemeral/
+
+# Keep pubspec.lock for Flutter app projects
+# pubspec.lock should be committed
+
+
+# ==============================
+# Android build/cache files
+# ==============================
+android/.gradle/
+android/build/
+android/app/build/
+android/captures/
+android/.idea/
+android/**/*.iml
+
+# Android generated build outputs
+*.apk
+*.aab
+*.apks
+
+
+# ==============================
+# Android local machine files
+# ==============================
+android/local.properties
+android/**/local.properties
+
+
+# ==============================
+# Android signing keys and secrets
+# NEVER commit these to public GitHub
+# ==============================
+android/key.properties
+android/app/key.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+
+
+# ==============================
+# Firebase configuration
+# For public repositories, keep these private
+# ==============================
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+macos/Runner/GoogleService-Info.plist
+
+# If FlutterFire generated this file and you do not want to expose
+# Firebase project identifiers in a public repo, ignore it too.
+# If you commit it, make sure Firebase Rules are secure.
+lib/firebase_options.dart
+
+
+# ==============================
+# Environment files / API secrets
+# ==============================
+.env
+.env.*
+*.env
+secrets.json
+serviceAccount.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*client-secret*.json
+*credentials*.json
+
+
+# ==============================
+# iOS / macOS generated files
+# ==============================
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/ephemeral/
+ios/build/
+
+macos/Pods/
+macos/.symlinks/
+macos/Flutter/ephemeral/
+macos/build/
+
+
+# ==============================
+# IDE files
+# ==============================
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+
+# ==============================
+# OS files
+# ==============================
+.DS_Store
+Thumbs.db
+
+
+# ==============================
+# Logs
+# ==============================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+
+# ==============================
+# ML datasets / training outputs
+# Do not push heavy datasets or training artifacts
+# ==============================
+datasets/
+dataset/
+data/
+raw_data/
+training_data/
+checkpoints/
+runs/
+logs/
+tensorboard/
+evaluation/reports/
+evaluation/plots/
+
+*.h5
+*.keras
+*.ckpt
+*.npz
+*.npy
+*.pkl
+*.pickle
+
+# Do not ignore deployed TFLite models if the app needs them.
+# Keep these committed:
+# assets/models/signora_asl.tflite
+# assets/models/signora_psl.tflite
+# assets/models/signora_num.tflite
+
+# Firebase local/generated files
+firebase-debug.log
+.firebase/
+.firebaserc
+
+# Firebase Functions
+functions/node_modules/
+functions/.env
+functions/.env.*
+functions/lib/
+functions/serviceAccount*.json
+functions/*firebase-adminsdk*.json
+functions/*credentials*.json
+# ==============================
+# ==============================
+# Private Signora ML models/assets
+# Do not publish in public GitHub repo
+# ==============================
+android/app/src/main/assets/hand_landmarker.task
+android/app/src/main/assets/*.tflite
+android/app/src/main/assets/*_labels.txt
+
+assets/models/*.tflite
+assets/models/*_labels.txt
+assets/models/hand_landmarker.task
+
+# Temporary files
+# ==============================
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp

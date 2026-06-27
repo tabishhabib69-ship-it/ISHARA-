@@ -1,0 +1,95 @@
+name: Signora
+description: "A new Flutter project."
+publish_to: "none"
+
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
+  # ================= FIREBASE CORE STACK =================
+  firebase_core: ^4.11.0
+  firebase_auth: ^6.5.4
+  cloud_firestore: ^6.6.0
+  firebase_data_connect: ^0.3.0+5
+  dio: ^5.7.0
+  connectivity_plus: ^6.0.5
+  firebase_crashlytics: ^5.2.4
+  logger: ^2.6.0
+  lottie: ^3.1.2
+
+  # ================= AUTH =================
+  google_sign_in: ^6.2.1
+
+  # ================= STATE / CLEAN ARCH SUPPORT =================
+  dartz: ^0.10.1
+  shared_preferences: ^2.3.0
+
+  # ================= ICONS =================
+  font_awesome_flutter: ^10.7.0
+  flutter_svg: ^2.0.9
+
+  # ================= ML / TFLITE =================
+  # TFLite runs natively in Kotlin via MethodChannel — no Flutter package needed
+
+  # ================= FIREBASE STORAGE =================
+  firebase_storage: ^13.4.3
+
+  # ================= DEVICE FEATURES =================
+  camera: ^0.10.5+9
+  permission_handler: ^11.3.0
+  image_picker: ^1.0.7
+  path_provider: ^2.1.4
+  flutter_tts: ^4.2.5
+  audioplayers: ^6.7.1
+  flutter_local_notifications: ^22.0.0
+  flutter_timezone: ^5.1.0
+  timezone: ^0.11.0
+  firebase_messaging: ^16.4.1 # Update this to match what 0.3.0+5 wants
+  url_launcher: ^6.3.2
+
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^3.0.0
+
+  flutter_launcher_icons: ^0.13.1
+  flutter_native_splash: ^2.4.0
+
+
+# ================= APP ICON CONFIG =================
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icons/app_icon.png"
+
+
+# ================= FLUTTER CONFIG =================
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/icons/
+    - assets/signs/
+    - assets/models/
+    - assets/labels/
+
+
+# ================= SPLASH SCREEN =================
+# Plain white native splash (no logo) — blends straight into the animated
+# in-app splash, so users only see ONE branded splash, not a separate
+# logo-on-white "welcome" screen.
+flutter_native_splash:
+  color: "#FFFFFF"
+
+  android_12:
+    icon_background_color: "#FFFFFF"
