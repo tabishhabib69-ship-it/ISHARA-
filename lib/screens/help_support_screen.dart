@@ -14,7 +14,7 @@ class _Faq {
 const List<_Faq> _faqs = [
   _Faq(
     'How does sign detection work?',
-    'Signora uses on-device computer vision to detect the shape and position of your hand in real time. It maps 21 hand landmarks to a trained model that matches them to known signs — all without sending video anywhere.',
+    'Ishara uses on-device computer vision to detect the shape and position of your hand in real time. It maps 21 hand landmarks to a trained model that matches them to known signs — all without sending video anywhere.',
   ),
   _Faq(
     'Why is my translation inaccurate?',
@@ -22,14 +22,14 @@ const List<_Faq> _faqs = [
   ),
   _Faq(
     'Which signs are supported?',
-    'Signora currently recognises the full ASL (American Sign Language) alphabet and numbers 0–9, plus the PSL (Pakistani Sign Language) alphabet. Common phrases and emergency signs are available in the Learn tab, with more added over time.',
+    'Ishara currently recognises the full ASL (American Sign Language) alphabet and numbers 0–9, plus the PSL (Pakistani Sign Language) alphabet. Common phrases and emergency signs are available in the Learn tab, with more added over time.',
   ),
   _Faq(
     'How do I switch between English and Urdu?',
-    'Tap the language toggle on the Learn screen, or use the EN ↔ اردو switch inside the Translate card. Signora remembers your last choice for next time.',
+    'Tap the language toggle on the Learn screen, or use the EN ↔ اردو switch inside the Translate card. Ishara remembers your last choice for next time.',
   ),
   _Faq(
-    'Does Signora work offline?',
+    'Does Ishara work offline?',
     'Yes. All sign recognition runs entirely on your device, so the camera and Learn features work without an internet connection. You only need a connection to sync saved phrases and history across devices.',
   ),
   _Faq(
@@ -37,7 +37,7 @@ const List<_Faq> _faqs = [
     'After a translation appears, tap the star or save icon to add it to your saved phrases. You can review everything you\'ve saved from the History tab.',
   ),
   _Faq(
-    'Can I use Signora in low light?',
+    'Can I use Ishara in low light?',
     'It works in moderate lighting, but very dim rooms reduce accuracy. Turn on a light or move toward a window, and keep your hand clearly separated from the background for the best detection.',
   ),
   _Faq(
@@ -54,7 +54,7 @@ const List<_Faq> _faqs = [
   ),
   _Faq(
     'Which devices are supported?',
-    'Signora runs on modern Android and iOS phones with a working camera. Newer devices process frames faster, giving smoother real-time recognition.',
+    'Ishara runs on modern Android and iOS phones with a working camera. Newer devices process frames faster, giving smoother real-time recognition.',
   ),
   _Faq(
     'How do I clear my translation history?',

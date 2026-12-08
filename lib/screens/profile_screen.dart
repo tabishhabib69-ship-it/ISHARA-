@@ -75,12 +75,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: kSettingsBg(isDark),
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
           children: [
             Padding(
               padding: const EdgeInsets.only(left: 6, top: 4, bottom: 4),
@@ -181,7 +181,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 SettingsTile(
                   icon: Icons.info_outline_rounded,
                   iconColor: AppColors.primary,
-                  title: 'About Signora',
+                  title: 'About Ishara',
                   onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -232,7 +232,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             } else if (isGuest) {
               displayName = 'Guest';
             } else {
-              displayName = user?.displayName ?? 'Signora User';
+              displayName = user?.displayName ?? 'Ishara User';
             }
 
             final email = user?.email ?? '';
@@ -270,8 +270,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: isDark
-                                ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                                : [AppColors.primary, const Color(0xFF4364F7)],
+                                ? [const Color(0xFF1C2629), const Color(0xFF121A1C)]
+                                : [AppColors.primary, const Color(0xFF4FB3C4)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
@@ -499,7 +499,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: kSettingsCard(isDark),
+        backgroundColor: kSettingsSolid(isDark),
         title: const Row(
           children: [
             Icon(Icons.logout_rounded, color: AppColors.error, size: 22),

@@ -84,7 +84,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
         body: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [AppColors.primary, AppColors.secondary],
+              colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),

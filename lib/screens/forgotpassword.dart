@@ -42,7 +42,7 @@ class _ForgotpasswordState extends State<ForgotPassword> {
             children: [
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), shape: BoxShape.circle),
+                decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.1), shape: BoxShape.circle),
                 child: const Icon(Icons.mark_email_read_outlined, color: Colors.green, size: 36),
               ),
               const SizedBox(height: 16),
@@ -56,7 +56,7 @@ class _ForgotpasswordState extends State<ForgotPassword> {
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.amber.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
                 child: const Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

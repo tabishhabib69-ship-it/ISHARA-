@@ -51,7 +51,9 @@ class _loginpageState extends State<loginpage> {
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       setState(() => _isGuestLoading = false);
-      final msg = e.code == 'operation-not-allowed'
+      // Firebase reports a disabled Anonymous provider as either code.
+      final msg = (e.code == 'operation-not-allowed' ||
+              e.code == 'admin-restricted-operation')
           ? 'Guest mode isn\'t enabled yet. Enable Anonymous sign-in in Firebase Console.'
           : (e.message ?? 'Could not continue as guest');
       CustomErrorUI.showSnackBar(context, msg);

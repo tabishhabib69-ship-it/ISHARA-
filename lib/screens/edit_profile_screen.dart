@@ -78,7 +78,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: kSettingsCard(isDark),
+      backgroundColor: kSettingsSolid(isDark),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -226,7 +226,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(28),
               gradient: const LinearGradient(
-                colors: [AppColors.primary, AppColors.secondary],
+                colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),

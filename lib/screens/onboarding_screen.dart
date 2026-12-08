@@ -21,21 +21,21 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       description:
           "Convert sign language gestures into clear text and speech instantly using our advanced AI engine.",
       icon: Icons.camera_enhance_rounded,
-      color: Color(0xFF0052D4),
+      color: Color(0xFF2A9D8F),
     ),
     _OnboardingData(
       title: "Learn Sign Language",
       description:
           "Access a rich library of signs and practice your skills with interactive modules designed for all levels.",
       icon: Icons.school_rounded,
-      color: Color(0xFF4364F7),
+      color: Color(0xFF4FB3C4),
     ),
     _OnboardingData(
       title: "Seamless Communication",
       description:
           "Break communication barriers and connect with the world around you like never before.",
       icon: Icons.forum_rounded,
-      color: Color(0xFF6A1B9A),
+      color: Color(0xFF2F8FA0),
     ),
   ];
 
@@ -250,7 +250,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               fontFamily: 'Poppins',
               fontSize: 26,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1A1A2E),
+              color: Color(0xFF161F22),
               height: 1.2,
             ),
           ),

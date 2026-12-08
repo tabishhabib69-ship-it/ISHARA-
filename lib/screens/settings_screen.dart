@@ -134,7 +134,7 @@ class SettingsScreen extends StatelessWidget {
 
             const Center(
               child: Text(
-                "Signora v1.0.0",
+                "Ishara v1.0.0",
                 style: TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 12,

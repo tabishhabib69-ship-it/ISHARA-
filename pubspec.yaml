@@ -82,6 +82,7 @@ flutter:
     - assets/signs/
     - assets/models/
     - assets/labels/
+    - assets/word_signs/
 
 
 # ================= SPLASH SCREEN =================

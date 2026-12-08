@@ -97,7 +97,7 @@ class _SplashScreenState extends State<SplashScreen>
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFFFFFFFF), Color(0xFFEDF2FF), Color(0xFFDCE7FF)],
+                colors: [Color(0xFFFFFFFF), Color(0xFFE3EEF0), Color(0xFFCDEDEA)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 stops: [0.0, 0.55, 1.0],
@@ -125,8 +125,8 @@ class _SplashScreenState extends State<SplashScreen>
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      const Color(0xFF4364F7).withValues(alpha: 0.25),
-                      const Color(0xFF0052D4).withValues(alpha: 0.08),
+                      const Color(0xFF4FB3C4).withValues(alpha: 0.25),
+                      const Color(0xFF2A9D8F).withValues(alpha: 0.08),
                       Colors.transparent,
                     ],
                     stops: const [0.0, 0.5, 1.0],
@@ -151,7 +151,7 @@ class _SplashScreenState extends State<SplashScreen>
                     height: 1,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Colors.transparent, const Color(0xFF2563EB).withValues(alpha: 0.18)],
+                        colors: [Colors.transparent, const Color(0xFF35AA9B).withValues(alpha: 0.18)],
                       ),
                     ),
                   ),
@@ -161,7 +161,7 @@ class _SplashScreenState extends State<SplashScreen>
                     height: 1,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [const Color(0xFF2563EB).withValues(alpha: 0.18), Colors.transparent],
+                        colors: [const Color(0xFF35AA9B).withValues(alpha: 0.18), Colors.transparent],
                       ),
                     ),
                   ),
@@ -190,7 +190,7 @@ class _SplashScreenState extends State<SplashScreen>
                         borderRadius: BorderRadius.circular(40),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.16),
+                            color: const Color(0xFF35AA9B).withValues(alpha: 0.16),
                             blurRadius: 38,
                             spreadRadius: 1,
                           ),
@@ -223,12 +223,12 @@ class _SplashScreenState extends State<SplashScreen>
                       children: [
                         ShaderMask(
                           shaderCallback: (bounds) => const LinearGradient(
-                            colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
+                            colors: [Color(0xFF1F7F73), Color(0xFF35AA9B)],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                           ).createShader(bounds),
                           child: const Text(
-                            'SIGNORA',
+                            'ISHARA',
                             style: TextStyle(
                               fontFamily: 'Poppins',
                               fontSize: 44,
@@ -245,8 +245,8 @@ class _SplashScreenState extends State<SplashScreen>
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
-                                color: const Color(0xFF2563EB).withValues(alpha: 0.25)),
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.06),
+                                color: const Color(0xFF35AA9B).withValues(alpha: 0.25)),
+                            color: const Color(0xFF35AA9B).withValues(alpha: 0.06),
                           ),
                           child: Text(
                             'AI SIGN LANGUAGE TRANSLATION',
@@ -254,7 +254,7 @@ class _SplashScreenState extends State<SplashScreen>
                               fontFamily: 'Poppins',
                               fontSize: 9.5,
                               fontWeight: FontWeight.w500,
-                              color: const Color(0xFF1E3A8A).withValues(alpha: 0.7),
+                              color: const Color(0xFF1F7F73).withValues(alpha: 0.7),
                               letterSpacing: 2.8,
                             ),
                           ),
@@ -284,7 +284,7 @@ class _SplashScreenState extends State<SplashScreen>
                     style: TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 11,
-                      color: const Color(0xFF1E3A8A).withValues(alpha: 0.5),
+                      color: const Color(0xFF1F7F73).withValues(alpha: 0.5),
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -323,7 +323,7 @@ class _ParticlesPainter extends CustomPainter {
         Offset(p.x * size.width, y * size.height),
         p.size * 3.5,
         Paint()
-          ..color = const Color(0xFF2563EB).withValues(alpha: opacity)
+          ..color = const Color(0xFF35AA9B).withValues(alpha: opacity)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
       );
     }
@@ -386,7 +386,7 @@ class _PulsingDotsState extends State<_PulsingDots>
               height: 7 + v * 3,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF2563EB).withValues(alpha: 0.35 + v * 0.45),
+                color: const Color(0xFF35AA9B).withValues(alpha: 0.35 + v * 0.45),
                 boxShadow: v > 0.5
                     ? [
                         BoxShadow(

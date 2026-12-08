@@ -44,6 +44,11 @@ class MainActivity : FlutterActivity() {
     private var aslLabels: List<String> = emptyList()
     private var pslLabels: List<Pair<String, String?>> = emptyList()
     private var numLabels: List<String> = emptyList()
+    // Word (dynamic sign) models: input [1, frames, features], see ml/words_train.py
+    private val wordInterpreters = HashMap<String, Interpreter>()
+    private val wordLabels = HashMap<String, List<String>>()
+    private var lastConvertStartNs = 0L
+    private var lastFrameTsMs = 0L
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -72,6 +77,31 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "detectLandmarksYuv" -> {
+                        val w = call.argument<Int>("width")
+                        val h = call.argument<Int>("height")
+                        val y = call.argument<ByteArray>("y")
+                        val u = call.argument<ByteArray>("u")
+                        val v = call.argument<ByteArray>("v")
+                        if (w == null || h == null || y == null || u == null || v == null) {
+                            result.error("INVALID_ARG", "missing frame data", null)
+                            return@setMethodCallHandler
+                        }
+                        val rot = call.argument<Int>("rotation") ?: 90
+                        val yRow = call.argument<Int>("yRowStride") ?: w
+                        val uvRow = call.argument<Int>("uvRowStride") ?: (w / 2)
+                        val uvPix = call.argument<Int>("uvPixelStride") ?: 1
+                        mpExecutor.execute {
+                            try {
+                                val landmarks = detectLandmarksFromYuv(w, h, rot, y, u, v, yRow, uvRow, uvPix)
+                                mainHandler.post { result.success(landmarks) }
+                            } catch (e: Throwable) {
+                                android.util.Log.e("Signora", "detectLandmarksYuv failed", e)
+                                val full = "${e.javaClass.simpleName}: ${e.message ?: "no message"}"
+                                mainHandler.post { result.error("DETECTION_ERROR", full, null) }
+                            }
+                        }
+                    }
                     "runInference" -> {
                         val lang = call.argument<String>("lang") ?: "asl"
                         val featuresList = call.argument<List<Double>>("features")
@@ -88,6 +118,38 @@ class MainActivity : FlutterActivity() {
                             }
                         }.start()
                     }
+                    "runWordInference" -> {
+                        val lang = call.argument<String>("lang") ?: "aslw"
+                        val frames = call.argument<Int>("frames") ?: 24
+                        val feats = call.argument<List<Double>>("features")
+                        if (feats == null || feats.isEmpty() || feats.size % frames != 0) {
+                            result.error("INVALID_ARG", "features must be frames x dim doubles", null)
+                            return@setMethodCallHandler
+                        }
+                        Thread {
+                            try {
+                                val out = runWordInference(lang, frames, feats)
+                                mainHandler.post { result.success(out) }
+                            } catch (e: Throwable) {
+                                android.util.Log.e("Signora", "runWordInference failed", e)
+                                mainHandler.post { result.error("INFERENCE_ERROR", e.message ?: "Inference crash", null) }
+                            }
+                        }.start()
+                    }
+                    "modelAvailable" -> {
+                        val lang = call.argument<String>("lang") ?: "asl"
+                        // Queued behind initAll() on the same thread, so it
+                        // answers only after the models have been loaded.
+                        mpExecutor.execute {
+                            val loaded = when (lang) {
+                                "psl" -> pslInterpreter != null
+                                "num" -> numInterpreter != null
+                                "aslw", "pslw" -> wordInterpreters.containsKey(lang)
+                                else -> aslInterpreter != null
+                            }
+                            mainHandler.post { result.success(loaded) }
+                        }
+                    }
                     "dispose" -> {
                         // Close the graph on the mp thread; keep it alive for app session
                         result.success(null)
@@ -98,25 +160,40 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun initAll() {
-        // 1. Load TFLite models
-        try {
-            val options = Interpreter.Options().apply { setNumThreads(2) }
-            aslInterpreter = Interpreter(loadModelFile("signora_asl.tflite"), options)
-            pslInterpreter = Interpreter(loadModelFile("signora_psl.tflite"), options)
-            numInterpreter = Interpreter(loadModelFile("signora_num.tflite"), options)
-            aslLabels = loadAslLabels("signora_asl_labels.txt")
-            pslLabels = loadPslLabels("signora_psl_labels.txt")
-            numLabels = loadPlainLabels("signora_num_labels.txt")
-            android.util.Log.d("Signora", "TFLite init OK — ASL:${aslLabels.size} PSL:${pslLabels.size} NUM:${numLabels.size}")
-        } catch (e: Throwable) {
-            android.util.Log.e("Signora", "TFLite init error: ${e.message}")
+        // 1. Load TFLite models — each one independently, so a missing model
+        //    (e.g. PSL not trained yet) doesn't stop the others from working.
+        val options = Interpreter.Options().apply { setNumThreads(2) }
+        aslInterpreter = loadInterpreterOrNull("signora_asl.tflite", options)
+        pslInterpreter = loadInterpreterOrNull("signora_psl.tflite", options)
+        numInterpreter = loadInterpreterOrNull("signora_num.tflite", options)
+        aslLabels = loadAslLabels("signora_asl_labels.txt")
+        pslLabels = loadPslLabels("signora_psl_labels.txt")
+        numLabels = loadPlainLabels("signora_num_labels.txt")
+        for (name in listOf("aslw", "pslw")) {
+            val interp = loadInterpreterOrNull("signora_$name.tflite", options) ?: continue
+            wordInterpreters[name] = interp
+            wordLabels[name] = loadPlainLabels("signora_${name}_labels.txt")
         }
+        android.util.Log.d(
+            "Signora",
+            "TFLite init — ASL:${aslInterpreter != null} PSL:${pslInterpreter != null} " +
+            "NUM:${numInterpreter != null} WORDS:${wordInterpreters.keys}"
+        )
         // 2. Pre-load HandLandmarker so first detection call doesn't pay the 7.5MB load cost
         try {
             ensureHandLandmarkerInitialized()
         } catch (e: Throwable) {
             handLandmarkerInitError = "${e.javaClass.simpleName}: ${e.message ?: "no message"}"
             android.util.Log.e("Signora", "HandLandmarker pre-init error", e)
+        }
+    }
+
+    private fun loadInterpreterOrNull(modelName: String, options: Interpreter.Options): Interpreter? {
+        return try {
+            Interpreter(loadModelFile(modelName), options)
+        } catch (e: Throwable) {
+            android.util.Log.w("Signora", "Model $modelName not loaded: ${e.message}")
+            null
         }
     }
 
@@ -165,11 +242,9 @@ class MainActivity : FlutterActivity() {
         }) ?: return JSONObject().put("label", "uncertain").put("confidence", 0.0).put("urduChar", JSONObject.NULL).toString()
 
         val input = Array(1) { FloatArray(99) { i -> features[i].toFloat() } }
-        val numClasses = when (lang) {
-            "psl" -> maxOf(pslLabels.size, 40)
-            "num" -> maxOf(numLabels.size, 10)
-            else -> maxOf(aslLabels.size, 29)
-        }
+        // Ask the model for its class count (a hard-coded guess that didn't
+        // match the PSL model's 37 classes made every PSL inference throw).
+        val numClasses = interp.getOutputTensor(0).shape().last()
         val output = Array(1) { FloatArray(numClasses) }
 
         synchronized(interp) { interp.run(input, output) }
@@ -209,22 +284,51 @@ class MainActivity : FlutterActivity() {
         return json.toString()
     }
 
+    /** Classify one word clip. Returns {"top":[[label, prob], ...]} best first. */
+    private fun runWordInference(lang: String, frames: Int, features: List<Double>): String {
+        val interp = wordInterpreters[lang] ?: return JSONObject().put("top", JSONArray()).toString()
+        val labels = wordLabels[lang] ?: emptyList()
+        val dim = features.size / frames
+        val input = Array(1) { t -> Array(frames) { f -> FloatArray(dim) { d -> features[f * dim + d].toFloat() } } }
+        val nOut = interp.getOutputTensor(0).shape().last()
+        val output = Array(1) { FloatArray(nOut) }
+        synchronized(interp) { interp.run(input, output) }
+        val probs = output[0]
+        val top = JSONArray()
+        for (i in probs.indices.sortedByDescending { probs[it] }.take(10)) {
+            top.put(JSONArray().put(labels.getOrElse(i) { "?$i" }).put(probs[i].toDouble()))
+        }
+        android.util.Log.d("SignoraDbg", "[$lang] word top3: $top")
+        return JSONObject().put("top", top).toString()
+    }
+
     // Always called on mpExecutor (single thread) — no locking needed.
     private fun ensureHandLandmarkerInitialized() {
         if (handLandmarker != null) return
-        val baseOpts = BaseOptions.builder()
-            .setModelAssetPath("hand_landmarker.task")
-            .setDelegate(Delegate.CPU)
-            .build()
-        val options = HandLandmarker.HandLandmarkerOptions.builder()
-            .setBaseOptions(baseOpts)
-            .setNumHands(1)
-            .setMinHandDetectionConfidence(0.3f)
-            .setMinHandPresenceConfidence(0.3f)
-            .setMinTrackingConfidence(0.3f)
-            .setRunningMode(RunningMode.IMAGE)
-            .build()
-        handLandmarker = HandLandmarker.createFromOptions(applicationContext, options)
+        fun build(delegate: Delegate): HandLandmarker {
+            val baseOpts = BaseOptions.builder()
+                .setModelAssetPath("hand_landmarker.task")
+                .setDelegate(delegate)
+                .build()
+            val options = HandLandmarker.HandLandmarkerOptions.builder()
+                .setBaseOptions(baseOpts)
+                .setNumHands(2)
+                .setMinHandDetectionConfidence(0.3f)
+                .setMinHandPresenceConfidence(0.3f)
+                .setMinTrackingConfidence(0.3f)
+                // VIDEO mode tracks hands from the previous frame instead of running
+                // the palm detector on every frame — much faster on a live stream.
+                .setRunningMode(RunningMode.VIDEO)
+                .build()
+            return HandLandmarker.createFromOptions(applicationContext, options)
+        }
+        // GPU is several times faster where it works; fall back to CPU otherwise.
+        handLandmarker = try {
+            build(Delegate.GPU).also { android.util.Log.d("Signora", "HandLandmarker on GPU") }
+        } catch (e: Throwable) {
+            android.util.Log.w("Signora", "GPU delegate unavailable, using CPU: ${e.message}")
+            build(Delegate.CPU)
+        }
         handLandmarkerInitError = null
         android.util.Log.d("Signora", "HandLandmarker initialized OK")
     }
@@ -236,14 +340,7 @@ class MainActivity : FlutterActivity() {
         // old 640 cap so a hand further from the camera still has enough pixels
         // for MediaPipe's palm detector to find it (fixes distance detection),
         // while staying small enough to avoid OOM / stay fast.
-        var bitmap = BitmapFactory.decodeFile(imagePath) ?: return null
-        val maxDim = 1024
-        if (bitmap.width > maxDim || bitmap.height > maxDim) {
-            val scale = maxDim.toFloat() / maxOf(bitmap.width, bitmap.height)
-            val scaled = Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true)
-            bitmap.recycle()
-            bitmap = scaled
-        }
+        val bitmap = BitmapFactory.decodeFile(imagePath) ?: return null
 
         // Read EXIF rotation — never hardcode degrees (varies by device/camera)
         var exifRaw = -1
@@ -257,6 +354,63 @@ class MainActivity : FlutterActivity() {
                 else -> 0f
             }
         } catch (e: Throwable) { 90f }
+
+        android.util.Log.d("SignoraDbg", "photo exifRaw=$exifRaw")
+        return detectFromBitmap(bitmap, rotation)
+    }
+
+    /**
+     * Live camera frame (YUV_420_888 planes from Flutter's image stream) →
+     * landmarks. Far faster than takePicture(), which costs seconds per shot.
+     */
+    private fun detectLandmarksFromYuv(
+        width: Int, height: Int, rotation: Int,
+        y: ByteArray, u: ByteArray, v: ByteArray,
+        yRowStride: Int, uvRowStride: Int, uvPixelStride: Int,
+    ): String? {
+        ensureHandLandmarkerInitialized()
+        lastConvertStartNs = System.nanoTime()
+        // YUV_420_888 → ARGB directly, subsampled so the long side is ~640 px.
+        // (The old NV21 → JPEG → decode round trip cost most of the frame time;
+        // word signs need a steady stream of frames.)
+        val step = maxOf(1, maxOf(width, height) / 640)
+        val ow = width / step
+        val oh = height / step
+        val argb = IntArray(ow * oh)
+        var o = 0
+        for (oy in 0 until oh) {
+            val sy = oy * step
+            val yRowBase = sy * yRowStride
+            val uvRowBase = (sy shr 1) * uvRowStride
+            for (ox in 0 until ow) {
+                val sx = ox * step
+                val yy = (y[yRowBase + sx].toInt() and 0xFF) - 16
+                val uvi = uvRowBase + (sx shr 1) * uvPixelStride
+                val uu = (u[uvi].toInt() and 0xFF) - 128
+                val vv = (v[uvi].toInt() and 0xFF) - 128
+                val c = 1192 * maxOf(yy, 0)
+                val r = ((c + 1634 * vv) shr 10).coerceIn(0, 255)
+                val g = ((c - 833 * vv - 400 * uu) shr 10).coerceIn(0, 255)
+                val b = ((c + 2066 * uu) shr 10).coerceIn(0, 255)
+                argb[o++] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
+        val bitmap = Bitmap.createBitmap(argb, ow, oh, Bitmap.Config.ARGB_8888)
+        return detectFromBitmap(bitmap, rotation.toFloat())
+    }
+
+    /** Shared tail: scale, rotate upright, run MediaPipe, return landmark JSON. */
+    private fun detectFromBitmap(source: Bitmap, rotation: Float): String? {
+        // Keep longest side ≤ 1024px so a hand further from the camera still has
+        // enough pixels for MediaPipe's palm detector, while staying fast.
+        var bitmap = source
+        val maxDim = 1024
+        if (bitmap.width > maxDim || bitmap.height > maxDim) {
+            val scale = maxDim.toFloat() / maxOf(bitmap.width, bitmap.height)
+            val scaled = Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true)
+            bitmap.recycle()
+            bitmap = scaled
+        }
 
         val afterRotation = if (rotation != 0f) {
             val matrix = Matrix().apply { postRotate(rotation) }
@@ -289,14 +443,23 @@ class MainActivity : FlutterActivity() {
         // will misread. This one line in logcat confirms or rules that out.
         android.util.Log.d(
             "SignoraDbg",
-            "frame: exifRaw=$exifRaw rot=${rotation.toInt()} final=${finalBitmap.width}x${finalBitmap.height} " +
+            "frame: rot=${rotation.toInt()} final=${finalBitmap.width}x${finalBitmap.height} " +
             (if (finalBitmap.width > finalBitmap.height) "LANDSCAPE(!)" else "portrait")
         )
 
         val mpImage = BitmapImageBuilder(finalBitmap).build()
         // Runs on mpExecutor — same thread that created the graph
-        val detection = handLandmarker!!.detect(mpImage)
+        val t0 = System.nanoTime()
+        // VIDEO mode needs strictly increasing timestamps.
+        lastFrameTsMs = maxOf(lastFrameTsMs + 1, android.os.SystemClock.uptimeMillis())
+        val detection = handLandmarker!!.detectForVideo(mpImage, lastFrameTsMs)
+        val t1 = System.nanoTime()
         finalBitmap.recycle()
+        android.util.Log.d(
+            "SignoraDbg",
+            "timing: prep=${(t0 - lastConvertStartNs) / 1_000_000}ms detect=${(t1 - t0) / 1_000_000}ms " +
+            "hands=${detection.landmarks().size}"
+        )
 
         if (detection.landmarks().isEmpty()) return null
 
@@ -321,7 +484,18 @@ class MainActivity : FlutterActivity() {
             pt.put("z", lm.z().toDouble() * sx)
             jsonArray.put(pt)
         }
-        return JSONObject().put("landmarks", jsonArray).toString()
+        // Word models: every detected hand, raw normalised image x/y (no aspect
+        // correction — the word datasets store plain MediaPipe image coords),
+        // plus MediaPipe's handedness label so the app can keep hand slots stable.
+        val hands = JSONArray()
+        for ((i, hand) in detection.landmarks().withIndex()) {
+            val pts = JSONArray()
+            for (lm in hand) pts.put(JSONArray().put(lm.x().toDouble()).put(lm.y().toDouble()))
+            val side = detection.handedness().getOrNull(i)?.firstOrNull()?.categoryName() ?: "Right"
+            hands.put(JSONObject().put("side", side).put("points", pts))
+        }
+        return JSONObject().put("landmarks", jsonArray).put("hands", hands)
+            .put("w", imgW).put("h", imgH).toString()
     }
 
     override fun onDestroy() {
@@ -334,6 +508,7 @@ class MainActivity : FlutterActivity() {
         aslInterpreter?.close()
         pslInterpreter?.close()
         numInterpreter?.close()
+        wordInterpreters.values.forEach { it.close() }
         super.onDestroy()
     }
 }

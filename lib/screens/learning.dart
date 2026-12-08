@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/app_colors.dart';
+import '../widgets/glass.dart';
 import 'sign_detail_screen.dart';
+import 'word_signs_tab.dart';
 
 class SignLanguagePage extends StatefulWidget {
   const SignLanguagePage({super.key});
@@ -45,13 +48,14 @@ class _SignLanguagePageState extends State<SignLanguagePage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _loadProgress();
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _tts.stop();
     super.dispose();
   }
 
@@ -108,9 +112,10 @@ class _SignLanguagePageState extends State<SignLanguagePage>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : AppColors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: isDark ? const Color(0xFF0F172A) : AppColors.background,
+        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         automaticallyImplyLeading: false,
         titleSpacing: 0,
@@ -144,10 +149,10 @@ class _SignLanguagePageState extends State<SignLanguagePage>
               // Language toggle — both options always visible so purpose is obvious
               Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  color: glassFill(isDark),
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                    color: isDark ? Colors.white12 : const Color(0xFFDDE9EB),
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -191,6 +196,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
           tabs: const [
             Tab(text: 'Alphabets'),
             Tab(text: 'Numbers'),
+            Tab(text: 'Words'),
           ],
         ),
       ),
@@ -199,6 +205,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
         children: [
           _buildAlphabetsTab(isDark),
           _buildNumbersTab(isDark),
+          WordSignsTab(isPsl: !_isASL, isDark: isDark),
         ],
       ),
     );
@@ -222,7 +229,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
             imagePathFn: (l) => _imagePath(l, isPSL: isPSL),
           ),
           _buildFeaturedSigns(isDark),
-          const SizedBox(height: 40),
+          const SizedBox(height: 120),
         ],
       ),
     );
@@ -242,7 +249,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
             items: _numbers,
             imagePathFn: (n) => _imagePath(n, isNumber: true),
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 120),
         ],
       ),
     );
@@ -254,7 +261,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
       margin: const EdgeInsets.fromLTRB(20, 16, 20, 8),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: glassFill(isDark),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -294,7 +301,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                   child: LinearProgressIndicator(
                     value: progress,
                     backgroundColor:
-                        isDark ? const Color(0xFF0F172A) : AppColors.background,
+                        isDark ? const Color(0xFF121A1C) : AppColors.background,
                     valueColor:
                         const AlwaysStoppedAnimation<Color>(AppColors.primary),
                     minHeight: 6,
@@ -313,7 +320,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                 child: CircularProgressIndicator(
                   value: progress,
                   backgroundColor:
-                      isDark ? const Color(0xFF0F172A) : AppColors.background,
+                      isDark ? const Color(0xFF121A1C) : AppColors.background,
                   valueColor:
                       const AlwaysStoppedAnimation<Color>(AppColors.primary),
                   strokeWidth: 6,
@@ -443,7 +450,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: Material(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          color: glassFill(isDark),
           child: InkWell(
             onTap: onTap,
             splashColor: AppColors.primary.withValues(alpha: 0.18),
@@ -458,8 +465,8 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                       child: Container(
                         width: double.infinity,
                         color: isDark
-                            ? const Color(0xFF111C30)
-                            : const Color(0xFFF8FAFF),
+                            ? const Color(0xFF121A1C)
+                            : const Color(0xFFFAFDFD),
                         padding: const EdgeInsets.all(7),
                         child: imagePath != null
                             ? Image.asset(
@@ -488,8 +495,8 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                         color: isLearned
                             ? Colors.green.withValues(alpha: isDark ? 0.20 : 0.10)
                             : (isDark
-                                ? const Color(0xFF1E293B)
-                                : const Color(0xFFEFF3FF)),
+                                ? const Color(0xFF1C2629)
+                                : const Color(0xFFE6F0F1)),
                       ),
                       child: Text(
                         label,
@@ -531,6 +538,31 @@ class _SignLanguagePageState extends State<SignLanguagePage>
         ),
       ),
     );
+  }
+
+  // How to make each featured ASL sign, shown in its dialog.
+  static const _phraseSteps = {
+    'Hello': 'Hold a flat hand, fingers together, at the side of your forehead. Move it outward, away from your head, like a small salute.',
+    'Thank You': 'Touch the fingertips of a flat hand to your chin, then move the hand forward and slightly down toward the person.',
+    'Please': 'Place a flat hand on the centre of your chest and move it in a small circle.',
+    'Sorry': 'Make a fist with your thumb at the side and rub it in a circle on the centre of your chest.',
+    'Help': 'Make a thumbs-up, rest it on the flat palm of your other hand, then lift both hands up together.',
+    'Help!': 'Make a thumbs-up, rest it on the flat palm of your other hand, then lift both hands up together — repeat quickly to show urgency.',
+    'Stop': 'Hold one hand flat, palm up. Bring the edge of your other flat hand down sharply onto it, like a chop.',
+    'Doctor': 'Tap your fingertips twice on the inside of your other wrist, where you would check a pulse.',
+    'Police': 'Make a "C" shape with your hand and tap it on the left side of your chest, where a badge is worn.',
+    'Fire': 'Hold both hands in front of you, palms up and fingers spread. Wiggle your fingers while moving your hands up, like rising flames.',
+  };
+
+  final FlutterTts _tts = FlutterTts();
+
+  Future<void> _speakPhrase(String phrase) async {
+    try {
+      await _tts.stop();
+      await _tts.setLanguage('en-US');
+      await _tts.setSpeechRate(0.5);
+      await _tts.speak(phrase.replaceAll('!', ''));
+    } catch (_) {/* never crash on TTS */}
   }
 
   static const _phraseImages = {
@@ -630,7 +662,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                   width: 130,
                   margin: const EdgeInsets.only(right: 12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    color: glassFill(isDark),
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
@@ -661,7 +693,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : AppColors.background,
+                          color: isDark ? const Color(0xFF121A1C) : AppColors.background,
                           borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
                         ),
                         child: Text(
@@ -702,7 +734,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : (isDark ? const Color(0xFF1E293B) : Colors.white),
+          color: isSelected ? AppColors.primary : (glassFill(isDark)),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected ? AppColors.primary : (isDark ? Colors.white24 : Colors.grey.shade200),
@@ -730,7 +762,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF1C2629) : Colors.white,
         contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -764,19 +796,27 @@ class _SignLanguagePageState extends State<SignLanguagePage>
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.construction_rounded, color: Colors.amber, size: 16),
+                  Icon(Icons.back_hand_rounded, color: color, size: 16),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      "Phrase sign video tutorials coming soon!",
-                      style: TextStyle(fontSize: 11, color: isDark ? Colors.white60 : AppColors.textMedium, fontFamily: 'Poppins', height: 1.5),
+                      _phraseSteps[item['label']] ?? '',
+                      style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : AppColors.textMedium, fontFamily: 'Poppins', height: 1.5),
                     ),
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: () => _speakPhrase(item['label'] as String),
+              icon: Icon(Icons.volume_up_rounded, color: color),
+              label: Text('Speak "${item['label']}"',
+                  style: TextStyle(color: color, fontWeight: FontWeight.w600, fontFamily: 'Poppins')),
             ),
           ],
         ),

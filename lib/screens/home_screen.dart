@@ -4,7 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/app_colors.dart';
+import '../widgets/glass.dart';
 import '../core/prefs_keys.dart';
+import '../widgets/custom_error_ui.dart';
 import 'main_navigation.dart';
 import 'notification_inbox_screen.dart';
 
@@ -15,8 +17,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with TickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   bool _isEnglish = true;
   int _learnedCount = 0;
   // Profile name + photo so the greeting reflects what the user set in Edit
@@ -31,29 +32,56 @@ class _HomeScreenState extends State<HomeScreen>
 
   // Sign of the Day — cycles daily using day-of-year index
   static const _signOfDay = [
-    {'label': 'A', 'img': 'assets/signs/a.png', 'tip': 'Fist with thumb resting on side of index finger'},
-    {'label': 'B', 'img': 'assets/signs/b.png', 'tip': 'Four fingers together pointing up, thumb tucked'},
-    {'label': 'Hello', 'img': 'assets/signs/hello.png', 'tip': 'Open hand, palm out, move away from forehead'},
-    {'label': 'Thank You', 'img': 'assets/signs/thankyou.png', 'tip': 'Flat hand from chin moves forward and down'},
-    {'label': 'Please', 'img': 'assets/signs/please.png', 'tip': 'Flat hand on chest, circular motion'},
-    {'label': 'Help', 'img': 'assets/signs/help.png', 'tip': 'Thumbs up lifted by open palm'},
-    {'label': 'Stop', 'img': 'assets/signs/stop.png', 'tip': 'Flat hand chops down onto open palm'},
+    {
+      'label': 'A',
+      'img': 'assets/signs/a.png',
+      'tip': 'Fist with thumb resting on side of index finger'
+    },
+    {
+      'label': 'B',
+      'img': 'assets/signs/b.png',
+      'tip': 'Four fingers together pointing up, thumb tucked'
+    },
+    {
+      'label': 'Hello',
+      'img': 'assets/signs/hello.png',
+      'tip': 'Open hand, palm out, move away from forehead'
+    },
+    {
+      'label': 'Thank You',
+      'img': 'assets/signs/thankyou.png',
+      'tip': 'Flat hand from chin moves forward and down'
+    },
+    {
+      'label': 'Please',
+      'img': 'assets/signs/please.png',
+      'tip': 'Flat hand on chest, circular motion'
+    },
+    {
+      'label': 'Help',
+      'img': 'assets/signs/help.png',
+      'tip': 'Thumbs up lifted by open palm'
+    },
+    {
+      'label': 'Stop',
+      'img': 'assets/signs/stop.png',
+      'tip': 'Flat hand chops down onto open palm'
+    },
   ];
 
   Map<String, Object> get _todaySign {
-    final idx = DateTime.now()
-            .difference(DateTime(DateTime.now().year))
-            .inDays %
-        _signOfDay.length;
+    final idx =
+        DateTime.now().difference(DateTime(DateTime.now().year)).inDays %
+            _signOfDay.length;
     return _signOfDay[idx];
   }
 
   @override
   void initState() {
     super.initState();
-    _pulseCtrl = AnimationController(
-        vsync: this, duration: const Duration(seconds: 2))
-      ..repeat(reverse: true);
+    _pulseCtrl =
+        AnimationController(vsync: this, duration: const Duration(seconds: 2))
+          ..repeat(reverse: true);
     _pulse = Tween<double>(begin: 1.0, end: 1.05)
         .animate(CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut));
     _entranceCtrl = AnimationController(
@@ -80,8 +108,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (!mounted) return;
     setState(() {
       _profileName = (name != null && name.isNotEmpty) ? name : null;
-      _localPhotoPath =
-          (path != null && File(path).existsSync()) ? path : null;
+      _localPhotoPath = (path != null && File(path).existsSync()) ? path : null;
     });
   }
 
@@ -133,35 +160,37 @@ class _HomeScreenState extends State<HomeScreen>
     final firstName = fullName.split(' ').first;
     final initial = firstName.isNotEmpty ? firstName[0].toUpperCase() : 'S';
 
-    final bg = isDark ? const Color(0xFF0E1525) : const Color(0xFFF4F7FE);
+    const bg = Colors.transparent;
 
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
-        bottom: false,
-        child: ListView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 110),
-          children: [
-            _entrance(0, _buildHeader(isDark, firstName, initial)),
-            const SizedBox(height: 24),
-            _entrance(1, _buildStatsCard(isDark)),
-            const SizedBox(height: 22),
-            _entrance(2, _buildTranslateHero(isDark)),
-            const SizedBox(height: 22),
-            _entrance(3, _buildProgressCard(isDark)),
-            const SizedBox(height: 26),
-            _entrance(4, _buildSectionHeader(isDark, 'Sign of the Day',
-                Icons.auto_awesome_rounded)),
-            const SizedBox(height: 12),
-            _entrance(5, _buildSignOfDay(isDark)),
-            const SizedBox(height: 26),
-            _entrance(6, _buildRecentHeader(isDark)),
-            const SizedBox(height: 12),
-            _entrance(7, _buildRecentList(isDark)),
-          ],
+          bottom: false,
+          child: ListView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 110),
+            children: [
+              _entrance(0, _buildHeader(isDark, firstName, initial)),
+              const SizedBox(height: 24),
+              _entrance(1, _buildStatsCard(isDark)),
+              const SizedBox(height: 22),
+              _entrance(2, _buildTranslateHero(isDark)),
+              const SizedBox(height: 22),
+              _entrance(3, _buildProgressCard(isDark)),
+              const SizedBox(height: 26),
+              _entrance(
+                  4,
+                  _buildSectionHeader(
+                      isDark, 'Sign of the Day', Icons.auto_awesome_rounded)),
+              const SizedBox(height: 12),
+              _entrance(5, _buildSignOfDay(isDark)),
+              const SizedBox(height: 26),
+              _entrance(6, _buildRecentHeader(isDark)),
+              const SizedBox(height: 12),
+              _entrance(7, _buildRecentList(isDark)),
+            ],
+          ),
         ),
-      ),
     );
   }
 
@@ -189,12 +218,12 @@ class _HomeScreenState extends State<HomeScreen>
                 ],
               ),
               clipBehavior: Clip.antiAlias,
-              child: Image.asset('assets/icons/with_sign.png',
-                  fit: BoxFit.cover),
+              child:
+                  Image.asset('assets/icons/with_sign.png', fit: BoxFit.cover),
             ),
             const SizedBox(width: 11),
             Text(
-              'Signora',
+              'Ishara',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
@@ -214,11 +243,12 @@ class _HomeScreenState extends State<HomeScreen>
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1B2438) : Colors.white,
+                  color: glassFill(isDark),
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+                      color:
+                          Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -240,7 +270,7 @@ class _HomeScreenState extends State<HomeScreen>
                           shape: BoxShape.circle,
                           border: Border.all(
                               color: isDark
-                                  ? const Color(0xFF1B2438)
+                                  ? const Color(0xFF1A2427)
                                   : Colors.white,
                               width: 1.5),
                         ),
@@ -263,7 +293,7 @@ class _HomeScreenState extends State<HomeScreen>
                 decoration: BoxDecoration(
                   gradient: _localPhotoPath == null
                       ? const LinearGradient(
-                          colors: [AppColors.primary, AppColors.secondary],
+                          colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         )
@@ -332,44 +362,65 @@ class _HomeScreenState extends State<HomeScreen>
   // ─── Unified stats card (premium, one card, dividers) ─────────────────────
 
   Widget _buildStatsCard(bool isDark) {
-    final cardBg = isDark ? const Color(0xFF1B2438) : Colors.white;
-    return Container(
+    return GlassCard(
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: isDark ? 0.0 : 0.06),
-            blurRadius: 22,
-            offset: const Offset(0, 10),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          _stat(isDark, '12', 'Signs Learned',
-              Icons.school_rounded, AppColors.primary),
-          _statDivider(isDark),
-          _stat(isDark, '38', 'Translations',
-              Icons.translate_rounded, AppColors.secondary),
-          _statDivider(isDark),
-          _stat(isDark, '5', 'Day Streak',
-              Icons.local_fire_department_rounded, AppColors.accentBlue),
-        ],
+      child: StreamBuilder<QuerySnapshot>(
+        stream: _historyStatsStream(),
+        builder: (context, snap) {
+          final docs = snap.data?.docs ?? const [];
+          return Row(
+            children: [
+              _stat(isDark, '$_learnedCount', 'Signs Learned',
+                  Icons.school_rounded, AppColors.primary),
+              _statDivider(isDark),
+              _stat(isDark, '${docs.length}', 'Translations',
+                  Icons.translate_rounded, AppColors.secondary),
+              _statDivider(isDark),
+              _stat(isDark, '${_dayStreak(docs)}', 'Day Streak',
+                  Icons.local_fire_department_rounded, AppColors.accent),
+            ],
+          );
+        },
       ),
     );
+  }
+
+  /// The user's saved translations (drives the Translations / Day Streak stats).
+  Stream<QuerySnapshot>? _historyStatsStream() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return null;
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('history')
+        .snapshots();
+  }
+
+  /// Consecutive days, ending today (or yesterday), with at least one saved translation.
+  int _dayStreak(List<QueryDocumentSnapshot> docs) {
+    final days = <DateTime>{};
+    for (final d in docs) {
+      final ts = (d.data() as Map<String, dynamic>?)?['createdAt'];
+      if (ts is Timestamp) {
+        final t = ts.toDate();
+        days.add(DateTime(t.year, t.month, t.day));
+      }
+    }
+    final now = DateTime.now();
+    var day = DateTime(now.year, now.month, now.day);
+    if (!days.contains(day)) day = day.subtract(const Duration(days: 1));
+    var streak = 0;
+    while (days.contains(day)) {
+      streak++;
+      day = day.subtract(const Duration(days: 1));
+    }
+    return streak;
   }
 
   Widget _statDivider(bool isDark) => Container(
         width: 1,
         height: 46,
-        color: isDark ? Colors.white12 : const Color(0xFFEDF1F8),
+        color: isDark ? Colors.white12 : const Color(0xFFE3EEF0),
       );
 
   Widget _stat(
@@ -420,12 +471,9 @@ class _HomeScreenState extends State<HomeScreen>
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0052D4), Color(0xFF2E6BF0), Color(0xFF4364F7)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        gradient: AppColors.heroGradient,
         borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
         boxShadow: [
           BoxShadow(
             color: AppColors.primary.withValues(alpha: 0.42),
@@ -477,7 +525,6 @@ class _HomeScreenState extends State<HomeScreen>
                                 fit: BoxFit.contain),
                           ),
                         ),
-
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -561,8 +608,12 @@ class _HomeScreenState extends State<HomeScreen>
                               color: Colors.white.withValues(alpha: 0.75),
                               size: 18),
                         ),
-                        _heroLangBtn('Urdu', !_isEnglish,
-                            () => setState(() => _isEnglish = false)),
+                        _heroLangBtn(
+                            'Urdu',
+                            !_isEnglish,
+                            () => CustomErrorUI.showSnackBar(context,
+                                'Urdu (PSL) recognition is coming soon. Use English or Numbers for now.',
+                                isError: false)),
                       ],
                     ),
                   ),
@@ -675,7 +726,7 @@ class _HomeScreenState extends State<HomeScreen>
   // ─── Learning progress card (ring) ────────────────────────────────────────
 
   Widget _buildProgressCard(bool isDark) {
-    final cardBg = isDark ? const Color(0xFF1B2438) : Colors.white;
+    final cardBg = glassFill(isDark);
     final learned = _learnedCount.clamp(0, _kLearnGoal);
     final pct = learned / _kLearnGoal;
     return _Pressable(
@@ -714,7 +765,7 @@ class _HomeScreenState extends State<HomeScreen>
                       strokeWidth: 7,
                       strokeCap: StrokeCap.round,
                       backgroundColor:
-                          isDark ? Colors.white12 : const Color(0xFFE9EFFB),
+                          isDark ? Colors.white12 : const Color(0xFFE0F3F1),
                       valueColor: const AlwaysStoppedAnimation<Color>(
                           AppColors.primary),
                     ),
@@ -785,8 +836,7 @@ class _HomeScreenState extends State<HomeScreen>
   Widget _buildRecentHeader(bool isDark) {
     return Row(
       children: [
-        const Icon(Icons.history_rounded,
-            color: AppColors.secondary, size: 18),
+        const Icon(Icons.history_rounded, color: AppColors.secondary, size: 18),
         const SizedBox(width: 8),
         Text(
           'Recent',
@@ -865,7 +915,7 @@ class _HomeScreenState extends State<HomeScreen>
                   : '${diff.inDays}d';
     }
     final initial = text.isNotEmpty ? text[0].toUpperCase() : '?';
-    final cardBg = isDark ? const Color(0xFF1B2438) : Colors.white;
+    final cardBg = glassFill(isDark);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(13),
@@ -936,7 +986,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _recentEmpty(bool isDark) {
-    final cardBg = isDark ? const Color(0xFF1B2438) : Colors.white;
+    final cardBg = glassFill(isDark);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 18),
@@ -982,7 +1032,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _buildSignOfDay(bool isDark) {
     final sign = _todaySign;
-    final cardBg = isDark ? const Color(0xFF1B2438) : Colors.white;
+    final cardBg = glassFill(isDark);
 
     return _Pressable(
       onTap: () => _switchTab(3),
@@ -1016,8 +1066,8 @@ class _HomeScreenState extends State<HomeScreen>
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: isDark
-                        ? [const Color(0xFF0E1525), const Color(0xFF131C30)]
-                        : [const Color(0xFFEAF1FF), const Color(0xFFF4F8FF)],
+                        ? [const Color(0xFF0F1517), const Color(0xFF131B1D)]
+                        : [const Color(0xFFE0F3F1), const Color(0xFFF3F9FA)],
                   ),
                 ),
                 padding: const EdgeInsets.all(12),
@@ -1045,7 +1095,7 @@ class _HomeScreenState extends State<HomeScreen>
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [AppColors.primary, AppColors.secondary],
+                              colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
                             ),
                             borderRadius: BorderRadius.circular(8),
                           ),

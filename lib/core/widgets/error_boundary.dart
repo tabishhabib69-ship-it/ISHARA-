@@ -99,7 +99,7 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
               fontFamily: 'Poppins',
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF0F2027),
+              color: Color(0xFF1F2D33),
             ),
           ),
           const SizedBox(height: 8),
@@ -109,7 +109,7 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 13,
-              color: Color(0xFF72777F),
+              color: Color(0xFF7D8D93),
             ),
           ),
           if (_errorMessage != null) ...[
@@ -117,7 +117,7 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
+                color: const Color(0xFFEAF3F4),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -127,7 +127,7 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
                 style: const TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 11,
-                  color: Color(0xFF72777F),
+                  color: Color(0xFF7D8D93),
                 ),
               ),
             ),
@@ -136,7 +136,7 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
           if (widget.onRetry != null)
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0052D4),
+                backgroundColor: const Color(0xFF2A9D8F),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

@@ -25,7 +25,7 @@ class _SendFeedbackScreenState extends State<SendFeedbackScreen> {
 
   Future<void> _send() async {
     if (_rating == 0) {
-      CustomErrorUI.showSnackBar(context, 'Please tap a star to rate Signora.');
+      CustomErrorUI.showSnackBar(context, 'Please tap a star to rate Ishara.');
       return;
     }
     setState(() => _sending = true);
@@ -45,7 +45,7 @@ class _SendFeedbackScreenState extends State<SendFeedbackScreen> {
       children: [
         const SizedBox(height: 8),
         Center(
-          child: Text('How would you rate Signora?',
+          child: Text('How would you rate Ishara?',
               style: TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 14,

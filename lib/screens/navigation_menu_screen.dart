@@ -28,8 +28,8 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF0F172A) : AppColors.background;
-    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final bg = isDark ? const Color(0xFF121A1C) : AppColors.background;
+    final cardBg = isDark ? const Color(0xFF1C2629) : Colors.white;
     final textColor = isDark ? Colors.white : AppColors.darkBlue;
     final subColor = isDark ? Colors.white60 : AppColors.textLight;
 
@@ -61,7 +61,7 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
                           ),
                           const SizedBox(width: 12),
                           Text(
-                            "Signora",
+                            "Ishara",
                             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: textColor, letterSpacing: 0.5, fontFamily: 'Poppins'),
                           ),
                           const SizedBox(width: 8),
@@ -118,9 +118,9 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
                               _buildDivider(isDark),
                               _buildMenuTile(title: "Translation History", subtitle: "Access stored translation sequences", icon: Icons.history_rounded, iconColor: Colors.orange, onTap: () => _navigateToTab(2), isDark: isDark),
                               _buildDivider(isDark),
-                              _buildMenuTile(title: "Sign Language Learning", subtitle: "Interactive sign gesture modules", icon: Icons.school_rounded, iconColor: Colors.purple, badgeText: "Tutorials", badgeColor: Colors.purple, onTap: () => _navigateToTab(4), isDark: isDark),
+                              _buildMenuTile(title: "Sign Language Learning", subtitle: "Interactive sign gesture modules", icon: Icons.school_rounded, iconColor: AppColors.accent, badgeText: "Tutorials", badgeColor: AppColors.accent, onTap: () => _navigateToTab(4), isDark: isDark),
                               _buildDivider(isDark),
-                              _buildMenuTile(title: "Profile & Settings", subtitle: "Account preferences & configurations", icon: Icons.person_rounded, iconColor: Colors.blueAccent, onTap: () => _navigateToTab(3), isDark: isDark),
+                              _buildMenuTile(title: "Profile & Settings", subtitle: "Account preferences & configurations", icon: Icons.person_rounded, iconColor: AppColors.primary, onTap: () => _navigateToTab(3), isDark: isDark),
                             ],
                           ),
                         ),
@@ -225,7 +225,7 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
         return StreamBuilder<DocumentSnapshot>(
           stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
           builder: (context, docSnapshot) {
-            String displayName = user.displayName ?? "Signora Interpreter";
+            String displayName = user.displayName ?? "Ishara Interpreter";
             Map<String, dynamic>? data;
             if (docSnapshot.hasData && docSnapshot.data!.exists) {
               data = docSnapshot.data!.data() as Map<String, dynamic>?;
@@ -248,7 +248,7 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
                         padding: const EdgeInsets.all(3),
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: LinearGradient(colors: [AppColors.primary, AppColors.secondary]),
+                          gradient: LinearGradient(colors: [Color(0xFF3DB5A6), Color(0xFF23867A)]),
                         ),
                         child: CircleAvatar(
                           radius: 26,
@@ -263,7 +263,7 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
                         child: Container(
                           width: 14,
                           height: 14,
-                          decoration: BoxDecoration(color: Colors.green, shape: BoxShape.circle, border: Border.all(color: isDark ? const Color(0xFF1E293B) : Colors.white, width: 2)),
+                          decoration: BoxDecoration(color: Colors.green, shape: BoxShape.circle, border: Border.all(color: isDark ? const Color(0xFF1C2629) : Colors.white, width: 2)),
                         ),
                       ),
                     ],

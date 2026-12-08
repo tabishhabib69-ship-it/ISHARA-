@@ -125,7 +125,7 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: kSettingsCard(isDark),
+        backgroundColor: kSettingsSolid(isDark),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(children: [
           const Icon(Icons.delete_outline_rounded, color: AppColors.error),
@@ -230,7 +230,7 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               );
           return AlertDialog(
-            backgroundColor: kSettingsCard(isDark),
+            backgroundColor: kSettingsSolid(isDark),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: Text('Change Password',
@@ -365,7 +365,7 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: kSettingsCard(isDark),
+        backgroundColor: kSettingsSolid(isDark),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Row(children: [
           Icon(Icons.warning_amber_rounded, color: AppColors.error),

@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "202400172268",
+    "project_id": "signora-750d8",
+    "storage_bucket": "signora-750d8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:202400172268:android:ec699d46ebe061b802bdc9",
+        "android_client_info": {
+          "package_name": "com.example.signora"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "202400172268-hikpv9ankpdsp7vshak6minmi40av968.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.signora",
+            "certificate_hash": "9bba391e1bbb962ababa617ffeaa9db8851b9d70"
+          }
+        },
+        {
+          "client_id": "202400172268-o0liaegfuvo3fni5jt17tiiluidm9cqe.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAvoZvnzgjOsWVofnBCrgXmTTgtHoJHMD8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "202400172268-o0liaegfuvo3fni5jt17tiiluidm9cqe.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

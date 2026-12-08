@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
 import '../widgets/settings_widgets.dart';
 
 class _Member {
@@ -63,7 +62,7 @@ class CreditsTeamScreen extends StatelessWidget {
         const SizedBox(height: 28),
         Center(
           child: Text(
-            'With thanks to the Deaf and hard-of-hearing community whose guidance made Signora possible.',
+            'With thanks to the Deaf and hard-of-hearing community whose guidance made Ishara possible.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Poppins',
@@ -101,7 +100,7 @@ class CreditsTeamScreen extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               gradient: const LinearGradient(
-                colors: [AppColors.primary, AppColors.secondary],
+                colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),

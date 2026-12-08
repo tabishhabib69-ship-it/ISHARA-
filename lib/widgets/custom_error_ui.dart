@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
 class CustomErrorUI {
-  static void showSnackBar(BuildContext context, String message, {bool isError = true}) {
+  static void showSnackBar(BuildContext context, String message,
+      {bool isError = true}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Container(
@@ -16,7 +17,9 @@ class CustomErrorUI {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  isError ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+                  isError
+                      ? Icons.error_outline_rounded
+                      : Icons.check_circle_outline_rounded,
                   color: Colors.white,
                   size: 20,
                 ),
@@ -63,7 +66,8 @@ class CustomErrorUI {
     );
   }
 
-  static void showErrorDialog(BuildContext context, String title, String message) {
+  static void showErrorDialog(
+      BuildContext context, String title, String message) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -161,7 +165,8 @@ class CustomErrorUI {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
                   elevation: 3,
                   shadowColor: AppColors.primary.withValues(alpha: 0.3),
                 ),
@@ -238,4 +243,3 @@ class CustomErrorUI {
     );
   }
 }
-

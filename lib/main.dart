@@ -1,4 +1,6 @@
+import 'package:Signora/firebase_options.dart';
 import 'package:Signora/screens/splash_screen.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -15,8 +17,8 @@ Future<void> _fcmBackgroundHandler(RemoteMessage message) async {}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  FirebaseMessaging.onBackgroundMessage(_fcmBackgroundHandler);
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (!kIsWeb) FirebaseMessaging.onBackgroundMessage(_fcmBackgroundHandler);
   final prefs = await SharedPreferences.getInstance();
   final isDark = prefs.getBool('isDarkMode') ?? false;
   themeModeNotifier.value = isDark ? ThemeMode.dark : ThemeMode.light;
@@ -37,15 +39,15 @@ class SignoraApp extends StatelessWidget {
       builder: (context, themeMode, _) {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
-          title: 'Signora',
+          title: 'Ishara',
           themeMode: themeMode,
           theme: ThemeData(
             fontFamily: 'Poppins',
             useMaterial3: true,
             brightness: Brightness.light,
-            scaffoldBackgroundColor: Colors.white,
+            scaffoldBackgroundColor: const Color(0xFFF3F9FA),
             colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF0052D4),
+              seedColor: const Color(0xFF2A9D8F),
               brightness: Brightness.light,
             ),
           ),
@@ -53,12 +55,12 @@ class SignoraApp extends StatelessWidget {
             fontFamily: 'Poppins',
             useMaterial3: true,
             brightness: Brightness.dark,
-            scaffoldBackgroundColor: const Color(0xFF0F172A),
+            scaffoldBackgroundColor: const Color(0xFF121A1C),
             colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF0052D4),
+              seedColor: const Color(0xFF2A9D8F),
               brightness: Brightness.dark,
             ),
-            cardColor: const Color(0xFF1E293B),
+            cardColor: const Color(0xFF1C2629),
             dividerColor: Colors.white12,
           ),
           home: const SplashScreen(),

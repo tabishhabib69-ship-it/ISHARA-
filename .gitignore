@@ -190,3 +190,13 @@ temp/
 *.tmp
 *.bak
 *.swp
+
+# ML training workspace
+ml/.venv/
+ml/output/
+ml/data/
+__pycache__/
+
+# Firebase project config (each developer generates their own with flutterfire configure)
+firebase.json
+web/firebase-messaging-sw.js

@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
@@ -5,6 +7,7 @@ import 'translation_history_screen.dart';
 import 'camera_translate_screen.dart';
 import 'learning.dart';
 import '../theme/app_colors.dart';
+import '../widgets/glass.dart';
 import '../services/voice_guide_service.dart';
 
 class MainNavigation extends StatefulWidget {
@@ -45,40 +48,64 @@ class MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      body: _screens[_currentIndex.clamp(0, _screens.length - 1)],
+      extendBody: true,
+      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.background,
+      body: WarmBackdrop(
+        child: _screens[_currentIndex.clamp(0, _screens.length - 1)],
+      ),
       bottomNavigationBar: _buildBottomNav(isDark),
     );
   }
 
+  /// Floating frosted-glass pill.
   Widget _buildBottomNav(bool isDark) {
-    final bg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    return Container(
-      decoration: BoxDecoration(
-        color: bg,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Left group
-              _tab(0, Icons.home_rounded, Icons.home_outlined, 'Home', isDark),
-              _tab(3, Icons.menu_book_rounded, Icons.menu_book_outlined, 'Learn', isDark),
-              // Center raised camera button
-              _centerCameraButton(isDark),
-              // Right group
-              _tab(2, Icons.history_rounded, Icons.history_outlined, 'History', isDark),
-              _tab(4, Icons.person_rounded, Icons.person_outline_rounded, 'Profile', isDark),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [
+              BoxShadow(
+                color: (isDark ? Colors.black : const Color(0xFFA8CFCF))
+                    .withValues(alpha: isDark ? 0.45 : 0.35),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
             ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(30),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+              child: Container(
+                height: 68,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(30),
+                  color: (isDark ? const Color(0xFF1C2629) : Colors.white)
+                      .withValues(alpha: isDark ? 0.62 : 0.62),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.85),
+                    width: 1.2,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    _tab(0, Icons.home_rounded, Icons.home_outlined, 'Home',
+                        isDark),
+                    _tab(3, Icons.menu_book_rounded, Icons.menu_book_outlined,
+                        'Learn', isDark),
+                    _centerCameraButton(isDark),
+                    _tab(2, Icons.history_rounded, Icons.history_outlined,
+                        'History', isDark),
+                    _tab(4, Icons.person_rounded, Icons.person_outline_rounded,
+                        'Profile', isDark),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -92,64 +119,72 @@ class MainNavigationState extends State<MainNavigation> {
         onTap: () => switchTab(1),
         behavior: HitTestBehavior.opaque,
         child: Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.primary, AppColors.secondary],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+          child: AnimatedScale(
+            scale: isActive ? 1.06 : 1,
+            duration: const Duration(milliseconds: 200),
+            child: Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                gradient: AppColors.heroGradient,
+                shape: BoxShape.circle,
+                border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.9), width: 2.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.40),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
-              shape: BoxShape.circle,
-              border: Border.all(color: bgColor(isDark), width: 4),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: isActive ? 0.45 : 0.3),
-                  blurRadius: 14,
-                  offset: const Offset(0, 5),
-                ),
-              ],
+              child: const Icon(Icons.camera_alt_rounded,
+                  color: Colors.white, size: 25),
             ),
-            child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 26),
           ),
         ),
       ),
     );
   }
 
-  Color bgColor(bool isDark) => isDark ? const Color(0xFF1E293B) : Colors.white;
-
-  Widget _tab(int index, IconData activeIcon, IconData inactiveIcon, String label, bool isDark) {
+  Widget _tab(int index, IconData activeIcon, IconData inactiveIcon,
+      String label, bool isDark) {
     final isActive = _currentIndex == index;
     const activeColor = AppColors.primary;
-    final inactiveColor = isDark ? Colors.white38 : Colors.grey.shade400;
+    final inactiveColor = isDark ? Colors.white54 : AppColors.textLight;
 
     return Expanded(
       child: GestureDetector(
         onTap: () => switchTab(index),
         behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isActive ? activeIcon : inactiveIcon,
-              color: isActive ? activeColor : inactiveColor,
-              size: 24,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: isActive
+                  ? AppColors.primary.withValues(alpha: isDark ? 0.22 : 0.13)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
             ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontFamily: 'Poppins',
-                fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
-                color: isActive ? activeColor : inactiveColor,
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(isActive ? activeIcon : inactiveIcon,
+                    color: isActive ? activeColor : inactiveColor, size: 23),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontFamily: 'Poppins',
+                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                    color: isActive ? activeColor : inactiveColor,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

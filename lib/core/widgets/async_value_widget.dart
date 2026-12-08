@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 /// **Empty**, **Loading**, **Error**, **Success**.
 ///
 /// Replaces raw FutureBuilder/StreamBuilder usage by ensuring every
-/// state is properly handled with Signora-branded defaults.
+/// state is properly handled with Ishara-branded defaults.
 ///
 /// Usage with FutureBuilder:
 /// ```dart
@@ -88,7 +88,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
               height: 40,
               child: CircularProgressIndicator(
                 strokeWidth: 3,
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0052D4)),
+                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2A9D8F)),
               ),
             ),
             SizedBox(height: 16),
@@ -97,7 +97,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 14,
-                color: Color(0xFF72777F),
+                color: Color(0xFF7D8D93),
               ),
             ),
           ],
@@ -133,7 +133,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
                 fontFamily: 'Poppins',
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF0F2027),
+                color: Color(0xFF1F2D33),
               ),
             ),
             const SizedBox(height: 8),
@@ -145,14 +145,14 @@ class AsyncValueWidget<T> extends StatelessWidget {
               style: const TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 12,
-                color: Color(0xFF72777F),
+                color: Color(0xFF7D8D93),
               ),
             ),
             if (onRetry != null) ...[
               const SizedBox(height: 20),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0052D4),
+                  backgroundColor: const Color(0xFF2A9D8F),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -184,7 +184,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
             Icon(
               Icons.inbox_rounded,
               size: 48,
-              color: const Color(0xFF72777F).withValues(alpha: 0.4),
+              color: const Color(0xFF7D8D93).withValues(alpha: 0.4),
             ),
             const SizedBox(height: 16),
             const Text(
@@ -193,7 +193,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
                 fontFamily: 'Poppins',
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF0F2027),
+                color: Color(0xFF1F2D33),
               ),
             ),
             const SizedBox(height: 8),
@@ -202,7 +202,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 13,
-                color: Color(0xFF72777F),
+                color: Color(0xFF7D8D93),
               ),
             ),
           ],

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:camera/camera.dart';
@@ -8,14 +7,16 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:path_provider/path_provider.dart';
 import '../theme/app_colors.dart';
+import '../widgets/glass.dart';
 import '../widgets/custom_error_ui.dart';
 import '../services/tflite_service.dart';
 import '../services/landmark_processor.dart';
 import '../services/prediction_smoother.dart';
 import '../services/cloud_tts_service.dart';
 import '../services/voice_guide_service.dart';
+import '../services/word_features.dart';
+import '../services/word_labels.dart';
 
 class CameraTranslateScreen extends StatefulWidget {
   const CameraTranslateScreen({super.key});
@@ -32,7 +33,10 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   bool _permissionGranted = false;
   bool _isTranslating = false;
   bool _isFlashOn = false;
-  bool _isProcessing = false;
+  // Frames being analysed right now. Two may be in flight so the next frame's
+  // bytes travel to the native side while the previous one is still detected.
+  int _inFlight = 0;
+  static const _maxInFlight = 2;
   int _selectedCameraIndex = 0;
 
   // The output text lives in this controller so the box is fully editable:
@@ -54,7 +58,6 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   bool _isSaved = false;
   String _statusMessage = 'Position hand in camera view';
   String _lastError = '';
-  Timer? _inferenceTimer;
 
   final SignoraInferenceService _inferenceService = SignoraInferenceService();
   // Temporal majority-vote smoother — balanced window (3 of the last 4): fast
@@ -63,26 +66,44 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
       PredictionSmoother(bufferSize: 4, minVoteCount: 3);
   SignLanguage _selectedLanguage = SignLanguage.asl;
   bool _mlReady = false;
+  bool _modelMissing = false; // the selected language's .tflite isn't installed
+  // Languages whose model isn't installed — their chips show "Soon".
+  final Set<SignLanguage> _unavailable = {};
 
-  // ── DEBUG instrumentation (temporary) ────────────────────────────────────
-  // Saves every analyzed frame + its raw per-frame prediction into the app's
-  // external files dir so they can be pulled with adb and replayed through the
-  // Python reference pipeline to find where live accuracy diverges.
-  // Set to false (or remove) before release.
-  static const bool _kDebugSaveFrames = true;
-  Directory? _dbgDir;
-  int _dbgCount = 0;
+  // ── Word mode (dynamic signs) ────────────────────────────────────────────
+  // Frames are collected while hands are visible. While signing, the latest
+  // ~2 s are classified every few frames and a word is added as soon as two
+  // checks in a row agree with high confidence. If that never happens, the
+  // whole clip is classified once the hands drop.
+  final List<List<List<List<double>>?>> _clip = [];
+  DateTime _lastHandTime = DateTime.now();
+  DateTime _wordCooldownUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  int _framesSinceTry = 0;
+  bool _wordBusy = false;
+  // Other likely words for the last added word; tap one to swap it in.
+  List<WordGuess> _wordAlternatives = const [];
+  String _lastWordText = '';
+  static const _wordEndGapMs = 450;      // hands gone this long → sign finished
+  static const _wordMaxFrames = 45;      // ~6 s: classify even if hands stay up
+  static const _wordPeekEvery = 5;       // frames between "maybe…" previews
+  static const _wordMinConfidence = 0.40;
 
-  Future<void> _prepareDebugDir() async {
-    try {
-      final base = await getExternalStorageDirectory();
-      if (base == null) return;
-      final d = Directory('${base.path}/debug_frames');
-      if (d.existsSync()) d.deleteSync(recursive: true); // fresh per session
-      d.createSync(recursive: true);
-      _dbgDir = d;
-      _dbgCount = 0;
-    } catch (_) {}
+  static String _languageName(SignLanguage l) => switch (l) {
+        SignLanguage.asl => 'English',
+        SignLanguage.numbers => 'Numbers',
+        SignLanguage.psl => 'Urdu',
+        SignLanguage.aslWords => 'ASL Words',
+        SignLanguage.pslWords => 'PSL Words',
+      };
+
+
+
+  Future<void> _checkAvailableModels() async {
+    for (final lang in SignLanguage.values) {
+      final ok = await _inferenceService.isModelAvailable(lang);
+      if (!ok) _unavailable.add(lang);
+    }
+    if (mounted) setState(() {});
   }
 
   // ── Text-to-Speech (premium cloud voice + on-device fallback) ───────────
@@ -100,6 +121,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     super.initState();
     _requestCameraPermission();
     _loadModel();
+    _checkAvailableModels();
     _initTts();
   }
 
@@ -301,10 +323,13 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   }
 
   Future<void> _loadModel() async {
-    try {
-      await _inferenceService.loadModel(_selectedLanguage);
-      if (mounted) setState(() => _mlReady = true);
-    } catch (e) { debugPrint('Model load error: $e'); }
+    final ok = await _inferenceService.loadModel(_selectedLanguage);
+    if (!mounted) return;
+    setState(() {
+      _mlReady = ok;
+      _modelMissing = !ok;
+      if (!ok) _statusMessage = 'Model for this language is not installed yet';
+    });
   }
 
   Future<void> _requestCameraPermission() async {
@@ -326,13 +351,19 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   }
 
   Future<void> _setupCameraController(CameraDescription desc) async {
+    await _stopFrameStream();
     await _cameraController?.dispose();
     // High resolution so hands further from the camera still have enough
     // pixels for MediaPipe to localise 21 landmarks (fixes "not detecting at
-    // a distance"). Falls back gracefully on devices that can't do high.
-    _cameraController = CameraController(desc, ResolutionPreset.high, enableAudio: false);
+    // a distance"). YUV frames feed the live image stream.
+    // medium (~720x480) still gives MediaPipe enough pixels (frames are
+    // analysed at ~640 px anyway) and is ~3x less data per frame than high.
+    _cameraController = CameraController(desc, ResolutionPreset.medium,
+        enableAudio: false, imageFormatGroup: ImageFormatGroup.yuv420);
     await _cameraController!.initialize();
     if (!mounted) return;
+    // Switching cameras mid-translation: keep analysing on the new camera.
+    if (_isTranslating) _startFrameStream();
     setState(() => _isCameraReady = true);
   }
 
@@ -355,71 +386,112 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   void _startTranslation() {
     _smoother.reset();
     _lastCommitted = '';
-    if (_kDebugSaveFrames) _prepareDebugDir();
     VoiceGuideService.instance.speak(
         'Translation started. Hold a sign in front of the camera and I will '
         'read each detected sign aloud.');
     setState(() { _isTranslating = true; _statusMessage = 'Scanning for hand...'; });
-    // Sample as fast as the pipeline allows for near real-time auto-add. The
-    // _isProcessing guard means cycles never overlap.
-    _inferenceTimer = Timer.periodic(const Duration(milliseconds: 350), (_) {
-      if (!_isTranslating || _isProcessing) return;
-      _runInference();
-    });
+    // Analyse live preview frames (takePicture() costs ~3.5s per shot). The
+    // _inFlight guard drops frames while two are already being analysed.
+    _startFrameStream();
+  }
+
+  Future<void> _startFrameStream() async {
+    final c = _cameraController;
+    if (c == null || !c.value.isInitialized || c.value.isStreamingImages) return;
+    try {
+      await c.startImageStream(_onCameraFrame);
+    } catch (e) {
+      debugPrint('startImageStream: $e');
+    }
+  }
+
+  Future<void> _stopFrameStream() async {
+    final c = _cameraController;
+    if (c == null || !c.value.isInitialized || !c.value.isStreamingImages) return;
+    try {
+      await c.stopImageStream();
+    } catch (_) {}
   }
 
   void _stopTranslation() {
-    _inferenceTimer?.cancel();
+    _stopFrameStream();
     _smoother.reset();
+    _resetWordClip(); _wordAlternatives = const []; _lastWordText = '';
     _lastCommitted = '';
     if (_isTranslating && _translatedText.trim().isNotEmpty) {
       VoiceGuideService.instance
           .speak('Translation stopped. Your text so far is: $_translatedText');
+      // Auto-save the session to History so it isn't lost if Save is forgotten.
+      if (!_isSaved && FirebaseAuth.instance.currentUser != null) _saveToHistory();
     }
     setState(() { _isTranslating = false; _currentSign = ''; _statusMessage = 'Position hand in camera view'; });
   }
 
-  Future<void> _runInference() async {
+  /// Called for every live camera frame while translating. Frames that arrive
+  /// while the previous one is still being analysed are simply dropped.
+  void _onCameraFrame(CameraImage image) {
+    if (!_isTranslating || _inFlight >= _maxInFlight || !_mlReady) return;
+    _runInference(image);
+  }
+
+  Future<void> _runInference(CameraImage image) async {
     if (!_isCameraReady || _cameraController == null || !_mlReady) return;
-    _isProcessing = true;
-    XFile? photo;
-    String dbgTag = 'err'; // what happened to this frame (for the debug copy)
-    try { photo = await _cameraController!.takePicture(); }
-    catch (e) { _isProcessing = false; return; }
+    _inFlight++;
 
     try {
-      if (mounted) setState(() => _statusMessage = 'Analyzing frame...');
       String? result;
       try {
+        // invokeMethod serialises the plane bytes immediately (before the
+        // camera can reuse its buffers), so no extra copy is needed here.
+        final planes = image.planes;
         result = await _landmarkChannel
-            .invokeMethod<String>('detectLandmarks', {'imagePath': photo.path})
+            .invokeMethod<String>('detectLandmarksYuv', {
+              'width': image.width,
+              'height': image.height,
+              'rotation': _cameraController!.description.sensorOrientation,
+              'y': planes[0].bytes,
+              'u': planes[1].bytes,
+              'v': planes[2].bytes,
+              'yRowStride': planes[0].bytesPerRow,
+              'uvRowStride': planes[1].bytesPerRow,
+              'uvPixelStride': planes[1].bytesPerPixel ?? 1,
+            })
             .timeout(const Duration(seconds: 20));
       } on TimeoutException {
         if (mounted) setState(() => _statusMessage = 'Timeout — model still loading, try again');
         return;
       } on PlatformException catch (e) {
-        if (mounted) setState(() {
+        if (mounted) {
+          setState(() {
           _statusMessage = 'Detection error';
           _lastError = e.message ?? 'native crash (no message)';
         });
+        }
         return;
       } catch (e) {
-        if (mounted) setState(() {
+        if (mounted) {
+          setState(() {
           _statusMessage = 'Detection error';
           _lastError = e.toString();
         });
+        }
+        return;
+      }
+      if (_selectedLanguage.isWords) {
+        _wordFrame(result == null ? null : jsonDecode(result) as Map<String, dynamic>);
         return;
       }
       if (result == null) {
-        dbgTag = 'nohand';
         // Hand left the frame — clear the vote window AND the last-committed
         // sign, so re-showing the same sign adds it again.
         _smoother.reset();
         _lastCommitted = '';
-        if (mounted) setState(() {
+        if (mounted) {
+          setState(() {
           _currentSign = '';
           _statusMessage = 'No hand detected — show your hand clearly';
         });
+        }
         return;
       }
       if (mounted && _lastError.isNotEmpty) setState(() => _lastError = '');
@@ -433,13 +505,11 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
 
       final features = LandmarkProcessor.process(landmarks);
       if (features == null) {
-        dbgTag = 'badlm';
         if (mounted) setState(() => _statusMessage = 'Hand detected — hold sign steady');
         return;
       }
 
       final prediction = await _inferenceService.predictAsync(features);
-      dbgTag = '${prediction.label}_${(prediction.confidence * 100).round()}';
 
       // Feed this frame into the temporal majority-vote smoother. One frame is
       // NEVER trusted alone — a letter only surfaces once enough recent frames
@@ -500,31 +570,199 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
       }
     } catch (e) { debugPrint('Inference: $e'); }
     finally {
-      // DEBUG: keep a copy of the exact frame + what the model said about it.
-      if (_kDebugSaveFrames && _dbgDir != null && photo != null) {
-        try {
-          _dbgCount++;
-          File(photo.path).copySync(
-              '${_dbgDir!.path}/f${_dbgCount.toString().padLeft(3, '0')}_$dbgTag.jpg');
-        } catch (_) {}
-      }
-      try { File(photo!.path).deleteSync(); } catch (_) {}
-      _isProcessing = false;
+      _inFlight--;
     }
+  }
+
+  /// One processed camera frame in word mode ([json] null = no hand).
+  void _wordFrame(Map<String, dynamic>? json) {
+    final now = DateTime.now();
+    final slots = <List<List<double>>?>[null, null];
+    final w = (json?['w'] as num?)?.toDouble() ?? 0;
+    final h = (json?['h'] as num?)?.toDouble() ?? 0;
+    for (final hand in (json?['hands'] as List<dynamic>? ?? const [])) {
+      final m = hand as Map<String, dynamic>;
+      final pts = (m['points'] as List<dynamic>)
+          .map((p) => _toDatasetFrame(
+              (p as List<dynamic>).map((v) => (v as num).toDouble()).toList(),
+              w,
+              h))
+          .toList();
+      final slot = m['side'] == 'Left' ? 0 : 1;
+      if (slots[slot] == null) {
+        slots[slot] = pts;
+      } else {
+        slots[1 - slot] ??= pts;
+      }
+    }
+    final hasHand = slots[0] != null || slots[1] != null;
+    if (now.isBefore(_wordCooldownUntil)) return; // just added a word
+    if (hasHand) {
+      _clip.add(slots);
+      _lastHandTime = now;
+      _framesSinceTry++;
+      if (_clip.length >= 8 && _framesSinceTry >= _wordPeekEvery && !_wordBusy) {
+        _framesSinceTry = 0;
+        _peekWord(List.of(_clip));
+      }
+    } else if (_clip.isNotEmpty) {
+      _clip.add(slots);
+    }
+    final ended = _clip.isNotEmpty &&
+        (now.difference(_lastHandTime).inMilliseconds > _wordEndGapMs ||
+            _clip.length >= _wordMaxFrames);
+    if (ended) {
+      final clip = List.of(_clip);
+      _resetWordClip();
+      _classifyFinalWord(clip);
+    } else if (_clip.isEmpty && mounted) {
+      setState(() => _statusMessage = 'Show a word sign, then lower your hands');
+    }
+  }
+
+  /// The word datasets were filmed in a different shape of frame than the
+  /// phone's portrait preview (PSL: 16:9 landscape webcams, ASL: 3:4 portrait
+  /// phones). MediaPipe's x/y are fractions of width/height, so the same hand
+  /// looks squashed or stretched unless the points are placed into a virtual
+  /// frame of the dataset's shape (same height or width, centred).
+  List<double> _toDatasetFrame(List<double> p, double w, double h) {
+    if (w <= 0 || h <= 0) return p;
+    final target = _selectedLanguage == SignLanguage.pslWords ? 16 / 9 : 3 / 4;
+    final phone = w / h;
+    if (target > phone) {
+      final vw = h * target; // wider virtual frame, same height
+      return [(p[0] * w + (vw - w) / 2) / vw, p[1]];
+    } else {
+      final vh = w / target; // taller virtual frame, same width
+      return [p[0], (p[1] * h + (vh - h) / 2) / vh];
+    }
+  }
+
+  void _resetWordClip() {
+    _clip.clear();
+    _framesSinceTry = 0;
+  }
+
+  /// Best guesses for [clip], best first. The clip and its mirror image are
+  /// both classified and averaged (left- and right-handed signing).
+  Future<List<WordGuess>> _predictWord(List<List<List<List<double>>?>> clip) async {
+    final lang = _selectedLanguage;
+    final key = lang.code;
+    List<List<List<List<double>>?>> mirror(List<List<List<List<double>>?>> c) => [
+          for (final f in c)
+            [
+              for (final hand in f)
+                hand == null ? null : [for (final pt in hand) [1 - pt[0], pt[1]]]
+            ]
+        ];
+    final runs = await Future.wait([
+      _inferenceService.predictWordAsync(
+          WordFeatures.extract(clip, lang.wordHands), WordFeatures.seqLen),
+      _inferenceService.predictWordAsync(
+          WordFeatures.extract(mirror(clip), lang.wordHands), WordFeatures.seqLen),
+    ]);
+    if (!mounted || lang != _selectedLanguage) return const [];
+    final score = <String, double>{};
+    for (final run in runs) {
+      for (final g in run) {
+        score[g.label] = (score[g.label] ?? 0) + g.confidence / runs.length;
+      }
+    }
+    final out = [
+      for (final e in score.entries)
+        if (WordLabels.isShown(key, e.key)) WordGuess(e.key, e.value)
+    ]..sort((a, b) => b.confidence.compareTo(a.confidence));
+    return out;
+  }
+
+  /// While signing: show what the model thinks so far (never added to text).
+  Future<void> _peekWord(List<List<List<List<double>>?>> clip) async {
+    _wordBusy = true;
+    try {
+      final top = await _predictWord(clip);
+      if (top.isEmpty || _clip.isEmpty || !mounted) return;
+      setState(() => _statusMessage =
+          'Reading sign… maybe "${WordLabels.display(_selectedLanguage.code, top.first.label)}"');
+    } finally {
+      _wordBusy = false;
+    }
+  }
+
+  /// Hands dropped (sign finished): classify the whole movement once.
+  Future<void> _classifyFinalWord(List<List<List<List<double>>?>> clip) async {
+    final handFrames = clip.where((f) => f[0] != null || f[1] != null).length;
+    if (handFrames < 5) return;
+    final top = await _predictWord(clip);
+    if (top.isEmpty || !mounted) return;
+    final g = top.first;
+    if (g.confidence >= _wordMinConfidence) {
+      _commitWord(g, top.skip(1).take(3).where((a) => a.confidence >= 0.05).toList());
+    } else {
+      setState(() {
+        _wordAlternatives = top.take(3).toList();
+        _lastWordText = '';
+        _statusMessage = 'Not sure — tap the right word below, or sign again';
+      });
+    }
+  }
+
+  void _commitWord(WordGuess g, List<WordGuess> alternatives) {
+    final word = WordLabels.display(_selectedLanguage.code, g.label);
+    _resetWordClip();
+    _wordCooldownUntil = DateTime.now().add(const Duration(milliseconds: 600));
+    setState(() {
+      _confidence = g.confidence;
+      _currentSign = word;
+      final sep = _translatedText.isEmpty || _translatedText.endsWith(' ') ? '' : ' ';
+      _translatedText += '$sep$word';
+      _lastWordText = word;
+      _wordAlternatives = alternatives;
+      _isSaved = false;
+      _statusMessage = 'Added "$word"';
+    });
+    VoiceGuideService.instance.speak(WordLabels.english(g.label), interrupt: false);
+  }
+
+  /// User tapped an alternative: replace the last added word with it.
+  void _pickAlternative(WordGuess g) {
+    final word = WordLabels.display(_selectedLanguage.code, g.label);
+    setState(() {
+      if (_lastWordText.isNotEmpty && _translatedText.endsWith(_lastWordText)) {
+        _translatedText =
+            _translatedText.substring(0, _translatedText.length - _lastWordText.length);
+      }
+      final sep = _translatedText.isEmpty || _translatedText.endsWith(' ') ? '' : ' ';
+      _translatedText += '$sep$word';
+      _currentSign = word;
+      _confidence = g.confidence;
+      _lastWordText = word;
+      _wordAlternatives = const [];
+      _isSaved = false;
+      _statusMessage = 'Changed to "$word"';
+    });
+    VoiceGuideService.instance.speak(WordLabels.english(g.label), interrupt: false);
   }
 
   Future<void> _switchLanguage(SignLanguage lang) async {
     if (lang == _selectedLanguage) return;
+    if (_unavailable.contains(lang)) {
+      CustomErrorUI.showSnackBar(
+        context,
+        '${_languageName(lang)} recognition is coming soon.',
+        isError: false,
+      );
+      return;
+    }
     _stopTranslation();
     _smoother.reset();
-    setState(() { _selectedLanguage = lang; _mlReady = false; _translatedText = ''; });
-    await _inferenceService.loadModel(lang);
-    if (mounted) setState(() => _mlReady = true);
+    _resetWordClip(); _wordAlternatives = const []; _lastWordText = '';
+    setState(() { _selectedLanguage = lang; _mlReady = false; _modelMissing = false; _translatedText = ''; });
+    await _loadModel();
   }
 
   @override
   void dispose() {
-    _inferenceTimer?.cancel();
+    _stopFrameStream();
     _cameraController?.dispose();
     _outputController.dispose();
     _inferenceService.dispose();
@@ -537,7 +775,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : AppColors.background,
+      backgroundColor: Colors.transparent,
       appBar: _buildAppBar(isDark),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -550,7 +788,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
           if (_isTranslating) ...[_buildCaptureControls(isDark), const SizedBox(height: 14)],
           _buildScanControls(), const SizedBox(height: 20),
           _buildTranslationOutputCard(isDark),
-          const SizedBox(height: 40),
+          const SizedBox(height: 120),
         ]),
       ),
     );
@@ -559,16 +797,16 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   PreferredSizeWidget _buildAppBar(bool isDark) {
     final ic = isDark ? Colors.white : AppColors.darkBlue;
     return AppBar(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : AppColors.background,
+      backgroundColor: Colors.transparent, scrolledUnderElevation: 0,
       elevation: 0, centerTitle: true,
       title: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: isDark ? const Color(0xFF1E293B) : AppColors.iconBg, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: isDark ? const Color(0xFF1C2629) : AppColors.iconBg, borderRadius: BorderRadius.circular(14)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: _mlReady ? AppColors.success : Colors.orange, shape: BoxShape.circle)),
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: _mlReady ? AppColors.success : (_modelMissing ? AppColors.error : Colors.orange), shape: BoxShape.circle)),
           const SizedBox(width: 8),
-          Text(_mlReady ? 'AI Engine Ready' : 'Loading Model...',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _mlReady ? AppColors.primary : Colors.orange, fontFamily: 'Poppins')),
+          Text(_mlReady ? 'AI Engine Ready' : (_modelMissing ? 'Model Not Available' : 'Loading Model...'),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _mlReady ? AppColors.primary : (_modelMissing ? AppColors.error : Colors.orange), fontFamily: 'Poppins')),
         ]),
       ),
       leading: Navigator.canPop(context)
@@ -577,19 +815,40 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     );
   }
 
-  Widget _buildLanguageSwitcher() => Row(children: [
-    _langChip(label: 'English', lang: SignLanguage.asl), const SizedBox(width: 8),
-    _langChip(label: 'Numbers', lang: SignLanguage.numbers), const SizedBox(width: 8),
-    _langChip(label: 'Urdu', lang: SignLanguage.psl),
+  Widget _buildLanguageSwitcher() => Column(children: [
+    Row(children: [
+      _langChip(label: 'English', lang: SignLanguage.asl), const SizedBox(width: 8),
+      _langChip(label: 'Numbers', lang: SignLanguage.numbers), const SizedBox(width: 8),
+      _langChip(label: 'Urdu', lang: SignLanguage.psl),
+    ]),
+    const SizedBox(height: 8),
+    Row(children: [
+      _langChip(label: 'ASL Words', lang: SignLanguage.aslWords), const SizedBox(width: 8),
+      _langChip(label: 'PSL Words', lang: SignLanguage.pslWords),
+    ]),
   ]);
 
   Widget _langChip({required String label, required SignLanguage lang}) {
     final active = _selectedLanguage == lang;
+    final soon = _unavailable.contains(lang);
     return Expanded(child: GestureDetector(onTap: () => _switchLanguage(lang),
       child: AnimatedContainer(duration: const Duration(milliseconds: 200), padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(color: active ? AppColors.primary.withValues(alpha: 0.12) : Colors.white, borderRadius: BorderRadius.circular(14),
             border: Border.all(color: active ? AppColors.primary : Colors.grey.shade200, width: active ? 1.5 : 1)),
-        child: Center(child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: active ? AppColors.primary : AppColors.textLight, fontFamily: 'Poppins'))))));
+        child: Opacity(
+          opacity: soon ? 0.55 : 1,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: active ? AppColors.primary : AppColors.textLight, fontFamily: 'Poppins')),
+            if (soon) ...[
+              const SizedBox(width: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
+                child: const Text('Soon', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.orange, fontFamily: 'Poppins')),
+              ),
+            ],
+          ]),
+        ))));
   }
 
   Widget _buildErrorPanel() => Container(
@@ -620,10 +879,34 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     ));
 
   Widget _buildCurrentSignBadge() {
-    if (_currentSign.isEmpty) return const SizedBox.shrink();
+    final alts = _selectedLanguage.isWords ? _wordAlternatives : const <WordGuess>[];
+    if (_currentSign.isEmpty && alts.isEmpty) return const SizedBox.shrink();
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      if (_currentSign.isNotEmpty) _signBadge(),
+      if (alts.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text(_lastWordText.isEmpty ? 'Which word was it?' : 'Wrong word? Tap the right one:',
+            style: const TextStyle(fontSize: 12, color: AppColors.textLight, fontFamily: 'Poppins')),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+          for (final a in alts)
+            ActionChip(
+              label: Text(WordLabels.display(_selectedLanguage.code, a.label)),
+              avatar: const Icon(Icons.swap_horiz_rounded, size: 18),
+              onPressed: () => _pickAlternative(a),
+              backgroundColor: Colors.white.withValues(alpha: 0.7),
+              side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+        ]),
+      ],
+    ]);
+  }
+
+  Widget _signBadge() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      decoration: BoxDecoration(gradient: const LinearGradient(colors: [AppColors.primary, AppColors.secondary]), borderRadius: BorderRadius.circular(20),
+      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF3DB5A6), Color(0xFF23867A)]), borderRadius: BorderRadius.circular(20),
           boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))]),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(_currentSign.toUpperCase(), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white, fontFamily: 'Poppins', letterSpacing: 2)),
@@ -666,9 +949,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
           .collection('history')
           .add({
         'text': text,
-        'language': _selectedLanguage == SignLanguage.psl
-            ? 'Urdu'
-            : (_selectedLanguage == SignLanguage.numbers ? 'Numbers' : 'English'),
+        'language': _languageName(_selectedLanguage),
         'confidence': (_confidence * 100).round(),
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -686,7 +967,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF1C2629) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(children: [
           Container(
@@ -705,7 +986,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
               fontFamily: 'Poppins',
               fontWeight: FontWeight.bold,
               fontSize: 16,
-              color: isDark ? Colors.white : const Color(0xFF1A1A2E),
+              color: isDark ? Colors.white : const Color(0xFF161F22),
             ),
           ),
         ]),
@@ -828,7 +1109,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   Widget _buildScanControls() => AnimatedContainer(
     duration: const Duration(milliseconds: 300), width: double.infinity,
     decoration: BoxDecoration(borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(colors: _isTranslating ? [AppColors.error, const Color(0xFFD9383A)] : [AppColors.primary, AppColors.secondary]),
+        gradient: LinearGradient(colors: _isTranslating ? [AppColors.error, const Color(0xFFD9383A)] : [Color(0xFF3DB5A6), Color(0xFF23867A)]),
         boxShadow: [BoxShadow(color: (_isTranslating ? AppColors.error : AppColors.primary).withValues(alpha: 0.3), blurRadius: 15, offset: const Offset(0, 6))]),
     child: Material(color: Colors.transparent, borderRadius: BorderRadius.circular(20), clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -849,12 +1130,12 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   // "Text to Speech" tab entirely.
   Widget _buildTranslationOutputCard(bool isDark) {
     final hasText = _translatedText.trim().isNotEmpty;
-    final innerBg = isDark ? const Color(0xFF0F172A) : AppColors.background;
+    final innerBg = isDark ? const Color(0xFF121A1C) : AppColors.background;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: glassFill(isDark),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04), blurRadius: 20, offset: const Offset(0, 8))],
         border: Border.all(color: isDark ? Colors.white12 : AppColors.background, width: 2),
@@ -880,14 +1161,14 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
                 constraints: const BoxConstraints(), padding: const EdgeInsets.all(6)),
           ],
         ]),
-        const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: Color(0xFFF1F4F8))),
+        const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: Color(0xFFEAF3F4))),
 
         // ── Editable output box — signs auto-fill here; user can also type ──
         Container(
           decoration: BoxDecoration(
             color: innerBg,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE9EDF3)),
+            border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE1ECEE)),
           ),
           child: TextField(
             controller: _outputController,
@@ -917,9 +1198,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
               Text('Confidence: ${(_confidence * 100).toInt()}%', style: const TextStyle(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Poppins')),
             ]),
             Text(
-                _selectedLanguage == SignLanguage.asl
-                    ? 'English Model'
-                    : (_selectedLanguage == SignLanguage.numbers ? 'Numbers Model' : 'Urdu Model'),
+                '${_languageName(_selectedLanguage)} Model',
                 style: TextStyle(color: AppColors.textLight.withValues(alpha: 0.7), fontSize: 11, fontFamily: 'Poppins')),
           ]),
         ],
@@ -938,7 +1217,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
                 decoration: BoxDecoration(
                   color: _speechRate == option.$2
                       ? AppColors.primary
-                      : (isDark ? Colors.white10 : const Color(0xFFEDF2FF)),
+                      : (isDark ? Colors.white10 : const Color(0xFFE3EEF0)),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(

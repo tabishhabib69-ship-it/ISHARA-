@@ -85,7 +85,7 @@ class ExampleConnector {
   static ExampleConnector get instance {
     
     CacheSettings cacheSettings = CacheSettings(
-      maxAge: Duration(milliseconds:0),
+      maxAge: const Duration(milliseconds:0),
       storage: CacheStorage.persistent,
     );
     

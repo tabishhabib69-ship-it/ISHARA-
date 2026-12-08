@@ -6,7 +6,7 @@
 <uses-permission android:name="android.permission.VIBRATE"/>
 
     <application
-        android:label=" Signora"
+        android:label="Ishara"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:networkSecurityConfig="@xml/network_security_config">

@@ -95,17 +95,17 @@ class LegalScreen extends StatelessWidget {
 
 const List<LegalSection> kTermsSections = [
   LegalSection('Acceptance',
-      'By using Signora you agree to these Terms of Service. If you do not agree, please discontinue use of the app.'),
+      'By using Ishara you agree to these Terms of Service. If you do not agree, please discontinue use of the app.'),
   LegalSection('Use of Service',
-      'Signora is provided as an assistive translation tool. You may use it for personal, educational, and professional communication.'),
+      'Ishara is provided as an assistive translation tool. You may use it for personal, educational, and professional communication.'),
   LegalSection('Accounts',
       'You are responsible for maintaining the security of your account and for all activities that occur under your account.'),
   LegalSection('Acceptable Use',
       'You agree not to misuse the service to harass others, violate laws, or attempt to reverse-engineer the recognition models.'),
   LegalSection('Disclaimer',
-      'Signora provides best-effort translations and is not a substitute for a certified human interpreter in critical settings.'),
+      'Ishara provides best-effort translations and is not a substitute for a certified human interpreter in critical settings.'),
   LegalSection('Limitation of Liability',
-      'To the maximum extent permitted by law, Signora Labs is not liable for any indirect or consequential damages arising from your use of the app.'),
+      'To the maximum extent permitted by law, Ishara Labs is not liable for any indirect or consequential damages arising from your use of the app.'),
 ];
 
 const List<LegalSection> kPrivacySections = [
@@ -122,5 +122,5 @@ const List<LegalSection> kPrivacySections = [
   LegalSection('Third Parties',
       'We use a small set of vetted services for crash reporting and analytics. No personal content is shared.'),
   LegalSection('Children\'s Privacy',
-      'Signora is suitable for all ages. We do not knowingly collect personal data from children under 13.'),
+      'Ishara is suitable for all ages. We do not knowingly collect personal data from children under 13.'),
 ];

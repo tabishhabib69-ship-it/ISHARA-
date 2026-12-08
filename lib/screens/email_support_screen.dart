@@ -37,7 +37,7 @@ class _EmailSupportScreenState extends State<EmailSupportScreen> {
       scheme: 'mailto',
       path: _supportEmail,
       query:
-          'subject=${Uri.encodeComponent('[Signora] $subject')}&body=${Uri.encodeComponent(message)}',
+          'subject=${Uri.encodeComponent('[Ishara] $subject')}&body=${Uri.encodeComponent(message)}',
     );
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);

@@ -13,7 +13,7 @@ class AboutSignoraScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return SettingsScaffold(
-      title: 'About Signora',
+      title: 'About Ishara',
       children: [
         const SizedBox(height: 12),
         _buildHeader(isDark),
@@ -74,7 +74,7 @@ class AboutSignoraScreen extends StatelessWidget {
         const SizedBox(height: 28),
         Center(
           child: Text(
-            '© 2026 Signora Labs',
+            '© 2026 Ishara Labs',
             style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 12,
@@ -95,7 +95,7 @@ class AboutSignoraScreen extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(26),
             gradient: const LinearGradient(
-              colors: [AppColors.primary, AppColors.secondary],
+              colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -112,7 +112,7 @@ class AboutSignoraScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'Signora',
+          'Ishara',
           style: TextStyle(
             fontFamily: 'Poppins',
             fontSize: 24,
@@ -128,7 +128,7 @@ class AboutSignoraScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'Signora bridges communication for the Deaf and hard-of-hearing community using real-time AI — making everyday conversations more accessible, in English and Urdu.',
+          'Ishara bridges communication for the Deaf and hard-of-hearing community using real-time AI — making everyday conversations more accessible, in English and Urdu.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: 'Poppins',

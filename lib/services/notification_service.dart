@@ -85,8 +85,8 @@ class NotificationService {
   AndroidNotificationDetails get _androidDetails =>
       const AndroidNotificationDetails(
         'signora_general',
-        'Signora',
-        channelDescription: 'Signora updates, reminders and tips',
+        'Ishara',
+        channelDescription: 'Ishara updates, reminders and tips',
         importance: Importance.high,
         priority: Priority.high,
         icon: '@mipmap/launcher_icon',
@@ -150,7 +150,7 @@ class NotificationService {
       ));
       // One real welcome notification into the tray (show() also logs it to
       // the inbox — so it is NOT pre-seeded above, avoiding a duplicate).
-      await show('Welcome to Signora 👋',
+      await show('Welcome to Ishara 👋',
           'Translate sign language into text & voice — anytime.',
           type: 'welcome');
       await prefs.setBool(_seededKey, true);
@@ -181,7 +181,7 @@ class NotificationService {
       // Foreground: FCM does NOT auto-display, so show it ourselves + log it.
       FirebaseMessaging.onMessage.listen((RemoteMessage msg) {
         final n = msg.notification;
-        final title = n?.title ?? msg.data['title'] ?? 'Signora';
+        final title = n?.title ?? msg.data['title'] ?? 'Ishara';
         final body = n?.body ?? msg.data['body'] ?? '';
         if (n != null || body.isNotEmpty) {
           show(title, body, type: 'update');
@@ -193,7 +193,7 @@ class NotificationService {
         final n = msg.notification;
         if (n != null) {
           _addToInbox(AppNotification(
-            title: n.title ?? 'Signora',
+            title: n.title ?? 'Ishara',
             body: n.body ?? '',
             time: DateTime.now(),
             type: 'update',

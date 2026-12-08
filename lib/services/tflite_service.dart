@@ -1,7 +1,30 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
 
-enum SignLanguage { asl, psl, numbers }
+enum SignLanguage { asl, psl, numbers, aslWords, pslWords }
+
+extension SignLanguageInfo on SignLanguage {
+  /// Model key used by the native side (signora_<code>.tflite).
+  String get code => switch (this) {
+        SignLanguage.asl => 'asl',
+        SignLanguage.psl => 'psl',
+        SignLanguage.numbers => 'num',
+        SignLanguage.aslWords => 'aslw',
+        SignLanguage.pslWords => 'pslw',
+      };
+
+  /// Word models classify a whole movement clip instead of one frame.
+  bool get isWords => this == SignLanguage.aslWords || this == SignLanguage.pslWords;
+
+  /// Hands the word model reads (the ASL word data has only the main hand).
+  int get wordHands => this == SignLanguage.pslWords ? 2 : 1;
+}
+
+class WordGuess {
+  final String label;
+  final double confidence;
+  const WordGuess(this.label, this.confidence);
+}
 
 class PredictionResult {
   final String label;
@@ -36,17 +59,28 @@ class SignoraInferenceService {
 
   bool get isLoaded => _isLoaded;
 
-  Future<void> loadModel(SignLanguage lang) async {
+  /// Selects [lang] and returns whether its model file is installed on the
+  /// device (the .tflite files are not shipped with the repo).
+  Future<bool> loadModel(SignLanguage lang) async {
     _currentLang = lang;
-    _isLoaded = true;
+    _isLoaded = await isModelAvailable(lang);
+    return _isLoaded;
+  }
+
+  /// Whether [lang]'s model is installed, without selecting it.
+  Future<bool> isModelAvailable(SignLanguage lang) async {
+    try {
+      final ok = await _channel.invokeMethod<bool>('modelAvailable', {'lang': lang.code});
+      return ok ?? false;
+    } catch (_) {
+      return false; // e.g. web/desktop, where there is no native side
+    }
   }
 
   Future<PredictionResult> predictAsync(List<double> features) async {
     try {
       final result = await _channel.invokeMethod<String>('runInference', {
-        'lang': _currentLang == SignLanguage.psl
-            ? 'psl'
-            : (_currentLang == SignLanguage.numbers ? 'num' : 'asl'),
+        'lang': _currentLang.code,
         'features': features,
       });
       if (result == null) return PredictionResult.noHand();
@@ -61,6 +95,25 @@ class SignoraInferenceService {
       return PredictionResult(label: label, confidence: confidence, urduChar: urduChar, isValid: true);
     } catch (e) {
       return PredictionResult.noHand();
+    }
+  }
+
+  /// Classify one word clip ([frames] x feature-dim values). Best guess first.
+  Future<List<WordGuess>> predictWordAsync(List<double> features, int frames) async {
+    try {
+      final result = await _channel.invokeMethod<String>('runWordInference', {
+        'lang': _currentLang.code,
+        'frames': frames,
+        'features': features,
+      });
+      if (result == null) return const [];
+      final top = (jsonDecode(result) as Map<String, dynamic>)['top'] as List<dynamic>;
+      return top.map((e) {
+        final p = e as List<dynamic>;
+        return WordGuess(p[0] as String, (p[1] as num).toDouble());
+      }).toList();
+    } catch (_) {
+      return const [];
     }
   }
 

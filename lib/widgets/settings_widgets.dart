@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import 'glass.dart';
 
 /// Shared building blocks for the settings / profile sub-screens so every
 /// screen shares the exact same look, spacing and dark-mode behaviour.
@@ -7,9 +8,10 @@ import '../theme/app_colors.dart';
 // --- Palette helpers (single source of truth for the settings surfaces) ---
 
 Color kSettingsBg(bool isDark) =>
-    isDark ? const Color(0xFF0F172A) : const Color(0xFFEDF1F7);
-Color kSettingsCard(bool isDark) =>
-    isDark ? const Color(0xFF1E293B) : Colors.white;
+    isDark ? AppColors.backgroundDark : AppColors.background;
+Color kSettingsCard(bool isDark) => glassFill(isDark);
+Color kSettingsSolid(bool isDark) =>
+    isDark ? const Color(0xFF1C2629) : Colors.white;
 Color kSettingsTitle(bool isDark) => isDark ? Colors.white : AppColors.darkBlue;
 Color kSettingsSub(bool isDark) =>
     isDark ? Colors.white54 : AppColors.textLight;
@@ -33,10 +35,11 @@ class SettingsScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      backgroundColor: kSettingsBg(isDark),
+    return WarmBackdrop(
+        child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: kSettingsBg(isDark),
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
@@ -62,7 +65,7 @@ class SettingsScaffold extends StatelessWidget {
         padding: padding,
         children: children,
       ),
-    );
+    ));
   }
 }
 
@@ -194,7 +197,8 @@ class SettingsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = destructive ? AppColors.error : (iconColor ?? AppColors.primary);
+    final color =
+        destructive ? AppColors.error : (iconColor ?? AppColors.primary);
     final titleColor = destructive ? AppColors.error : kSettingsTitle(isDark);
 
     return Material(

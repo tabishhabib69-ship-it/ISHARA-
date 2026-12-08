@@ -49,7 +49,7 @@ class AppErrorHandler {
   /// Branded error widget that replaces the ugly red screen.
   static Widget _buildErrorWidget(FlutterErrorDetails details) {
     return Material(
-      color: const Color(0xFFF8FBFF),
+      color: const Color(0xFFF3F9FA),
       child: SafeArea(
         child: Center(
           child: Padding(
@@ -84,7 +84,7 @@ class AppErrorHandler {
                     fontFamily: 'Poppins',
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F2027),
+                    color: Color(0xFF1F2D33),
                     decoration: TextDecoration.none,
                   ),
                 ),
@@ -92,13 +92,13 @@ class AppErrorHandler {
                 const SizedBox(height: 12),
 
                 const Text(
-                  'Signora encountered an unexpected error.\nOur team has been notified.',
+                  'Ishara encountered an unexpected error.\nOur team has been notified.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 14,
                     fontWeight: FontWeight.normal,
-                    color: Color(0xFF72777F),
+                    color: Color(0xFF7D8D93),
                     height: 1.5,
                     decoration: TextDecoration.none,
                   ),
@@ -112,7 +112,7 @@ class AppErrorHandler {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F6),
+                      color: const Color(0xFFEAF3F4),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -123,7 +123,7 @@ class AppErrorHandler {
                         fontFamily: 'monospace',
                         fontSize: 11,
                         fontWeight: FontWeight.normal,
-                        color: Color(0xFF72777F),
+                        color: Color(0xFF7D8D93),
                         decoration: TextDecoration.none,
                       ),
                     ),

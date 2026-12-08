@@ -1,6 +1,6 @@
 import 'package:logger/logger.dart';
 
-/// Centralized logging service for the entire Signora app.
+/// Centralized logging service for the entire Ishara app.
 ///
 /// Uses the `logger` package for pretty-printed debug output
 /// and structured release output. All error reporting flows

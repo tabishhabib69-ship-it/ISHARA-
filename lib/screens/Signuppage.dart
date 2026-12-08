@@ -163,7 +163,7 @@ class _SignupPageState extends State<SignupPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FB),
+      backgroundColor: const Color(0xFFF2F8F9),
 
       appBar: AppBar(
         title: const Text("Create Account"),

@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -99,6 +100,16 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Failure, User>> signInWithGoogle() async {
     try {
+      if (kIsWeb) {
+        // On the web, google_sign_in needs a separate OAuth client id; Firebase's
+        // own popup flow works with the web config alone.
+        final cred = await _auth.signInWithPopup(GoogleAuthProvider());
+        if (cred.user == null) {
+          return const Left(AuthFailure(message: 'Google Sign-In failed. Please try again.'));
+        }
+        return Right(cred.user!);
+      }
+
       final googleUser = await _googleSignIn.signIn();
 
       if (googleUser == null) {
