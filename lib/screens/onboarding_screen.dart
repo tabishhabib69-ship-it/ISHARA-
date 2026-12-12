@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
 import '../widgets/auth_wrapper.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -21,14 +20,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       description:
           "Convert sign language gestures into clear text and speech instantly using our advanced AI engine.",
       icon: Icons.camera_enhance_rounded,
-      color: Color(0xFF2A9D8F),
+      color: Color(0xFF7567F8),
     ),
     _OnboardingData(
       title: "Learn Sign Language",
       description:
           "Access a rich library of signs and practice your skills with interactive modules designed for all levels.",
       icon: Icons.school_rounded,
-      color: Color(0xFF4FB3C4),
+      color: Color(0xFF75DCEB),
     ),
     _OnboardingData(
       title: "Seamless Communication",
@@ -76,7 +75,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final size = MediaQuery.of(context).size;
     final isLast = _currentPage == _pages.length - 1;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFF10172A),
       body: Stack(
         children: [
           // Page content
@@ -95,10 +94,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: const Color(0xFF141B2E),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
+                    color: Colors.black.withValues(alpha: 0.25),
                     blurRadius: 16,
                     offset: const Offset(0, -4),
                   ),
@@ -119,7 +118,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             child: const Text(
                               'SKIP',
                               style: TextStyle(
-                                color: AppColors.grey,
+                                color: Color(0xFF8E96B3),
                                 fontWeight: FontWeight.w700,
                                 fontFamily: 'Poppins',
                                 fontSize: 13,
@@ -197,7 +196,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       height: 8,
       width: isActive ? 28 : 8,
       decoration: BoxDecoration(
-        color: isActive ? color : AppColors.grey.withValues(alpha: 0.25),
+        color: isActive ? color : Colors.white.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(4),
       ),
     );
@@ -250,7 +249,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               fontFamily: 'Poppins',
               fontSize: 26,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF161F22),
+              color: Color(0xFFF4F5FF),
               height: 1.2,
             ),
           ),
@@ -264,7 +263,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 15,
-              color: AppColors.grey.withValues(alpha: 0.85),
+              color: const Color(0xFFBFC6E0),
               height: 1.65,
             ),
           ),

@@ -65,6 +65,28 @@ class WordDemoStore {
   }
 }
 
+/// Optional real sign GIFs: assets/word_media/<key>/<word>.(gif|webp|png).
+/// When a file exists it is shown instead of the hand drawing.
+class WordMedia {
+  static Set<String>? _assets;
+
+  static Future<String?> find(String key, String word) async {
+    try {
+      _assets ??= (await AssetManifest.loadFromAssetBundle(rootBundle))
+          .listAssets()
+          .where((a) => a.startsWith('assets/word_media/'))
+          .toSet();
+    } catch (_) {
+      return null;
+    }
+    for (final ext in const ['gif', 'webp', 'png']) {
+      final path = 'assets/word_media/$key/$word.$ext';
+      if (_assets!.contains(path)) return path;
+    }
+    return null;
+  }
+}
+
 /// English name of a dataset label ("thankyou" → "Thank you").
 String prettyWord(String w) => WordLabels.english(w);
 
@@ -253,10 +275,14 @@ class _WordSignDialogState extends State<_WordSignDialog>
   late final AnimationController _ctrl;
   final FlutterTts _tts = FlutterTts();
   bool _slow = false;
+  String? _media;
 
   @override
   void initState() {
     super.initState();
+    WordMedia.find(widget.demo.key, widget.demo.word).then((p) {
+      if (mounted && p != null) setState(() => _media = p);
+    });
     _ctrl = AnimationController(vsync: this, duration: _duration)..repeat();
   }
 
@@ -352,17 +378,22 @@ class _WordSignDialogState extends State<_WordSignDialog>
                           : AppColors.background,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: AnimatedBuilder(
-                      animation: _ctrl,
-                      builder: (_, __) => CustomPaint(
-                        size: Size.infinite,
-                        painter: HandSkeletonPainter(
-                          demo: widget.demo,
-                          t: _ctrl.value * (n - 1),
-                          isDark: isDark,
-                        ),
-                      ),
-                    ),
+                    child: _media != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: Image.asset(_media!, fit: BoxFit.contain),
+                          )
+                        : AnimatedBuilder(
+                            animation: _ctrl,
+                            builder: (_, __) => CustomPaint(
+                              size: Size.infinite,
+                              painter: HandSkeletonPainter(
+                                demo: widget.demo,
+                                t: _ctrl.value * (n - 1),
+                                isDark: isDark,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -546,28 +577,116 @@ class HandSkeletonPainter extends CustomPainter {
       }
     }
 
-    final colors = [Color(0xFF3DB5A6), Color(0xFF23867A)];
+    // Movement path of each wrist over the whole sign (detail view only),
+    // so it is clear where the hand travels.
     final hands = demo.frames[i0].length;
+    if (!thin) {
+      for (var h = 0; h < hands; h++) {
+        final path = Path();
+        Offset? last, prev;
+        var started = false;
+        for (final fr in demo.frames) {
+          if (h >= fr.length || fr[h] == null) continue;
+          final w = map(fr[h]![0]);
+          if (!started) {
+            path.moveTo(w.dx, w.dy);
+            started = true;
+          } else {
+            path.lineTo(w.dx, w.dy);
+          }
+          prev = last;
+          last = w;
+        }
+        if (!started) continue;
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = const Color(0xFFFFB74D).withValues(alpha: 0.55)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..strokeCap = StrokeCap.round,
+        );
+        if (last != null && prev != null && (last - prev).distance > 0.5) {
+          final d = (last - prev) / (last - prev).distance;
+          final n2 = Offset(-d.dy, d.dx);
+          final tip = last + d * 6;
+          canvas.drawPath(
+            Path()
+              ..moveTo(tip.dx, tip.dy)
+              ..lineTo((last - d * 8 + n2 * 8).dx, (last - d * 8 + n2 * 8).dy)
+              ..lineTo((last - d * 8 - n2 * 8).dx, (last - d * 8 - n2 * 8).dy)
+              ..close(),
+            Paint()..color = const Color(0xFFFFB74D),
+          );
+        }
+      }
+    }
+
+    // Hands drawn as a solid, skin-coloured hand (palm + thick fingers)
+    // instead of bare dots, so the hand shape is easy to read.
+    const skin = [Color(0xFFF2C6A0), Color(0xFFE3B08A)];
+    const edge = Color(0xFF8A5A3C);
     for (var h = 0; h < hands; h++) {
       final pts = _lerpPts(demo.frames[i0][h], demo.frames[i1][h], f);
       if (pts == null || pts.length < 21) continue;
-      final color = colors[h % colors.length];
-      final bone = Paint()
-        ..color = color
-        ..strokeWidth = thin ? 2.0 : 4.5
-        ..strokeCap = StrokeCap.round;
-      for (final b in _bones) {
-        canvas.drawLine(map(pts[b[0]]), map(pts[b[1]]), bone);
+      final m = [for (final p in pts) map(p)];
+      final fill = skin[h % skin.length];
+      final handSize = (m[0] - m[9]).distance;
+      final fw = thin ? handSize * 0.26 : handSize * 0.24;
+
+      final palm = Path()
+        ..moveTo(m[0].dx, m[0].dy)
+        ..lineTo(m[1].dx, m[1].dy)
+        ..lineTo(m[5].dx, m[5].dy)
+        ..lineTo(m[9].dx, m[9].dy)
+        ..lineTo(m[13].dx, m[13].dy)
+        ..lineTo(m[17].dx, m[17].dy)
+        ..close();
+
+      void fingers(Paint pt, double extra) {
+        pt
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+        for (final b in _bones) {
+          final thumb = b[1] <= 4;
+          pt.strokeWidth = (thumb ? fw * 1.15 : fw) + extra;
+          canvas.drawLine(m[b[0]], m[b[1]], pt);
+        }
       }
-      final joint = Paint()..color = isDark ? Colors.white : Colors.white;
-      final ring = Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = thin ? 1.0 : 2.0;
-      for (var k = 0; k < pts.length; k++) {
-        final r = thin ? 1.6 : (k == 0 ? 6.0 : 3.6);
-        canvas.drawCircle(map(pts[k]), r, joint);
-        canvas.drawCircle(map(pts[k]), r, ring);
+
+      // outline pass, then fill pass
+      fingers(Paint()..color = edge, thin ? 1.2 : 3.0);
+      canvas.drawPath(
+          palm,
+          Paint()
+            ..color = edge
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = fw + (thin ? 1.2 : 3.0)
+            ..strokeJoin = StrokeJoin.round);
+      fingers(Paint()..color = fill, 0);
+      canvas.drawPath(
+          palm,
+          Paint()
+            ..color = fill
+            ..style = PaintingStyle.fill);
+      canvas.drawPath(
+          palm,
+          Paint()
+            ..color = fill
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = fw
+            ..strokeJoin = StrokeJoin.round);
+
+      // knuckle creases so finger bending is visible
+      if (!thin) {
+        final crease = Paint()
+          ..color = edge.withValues(alpha: 0.45)
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round;
+        for (final k in const [6, 7, 10, 11, 14, 15, 18, 19, 3]) {
+          canvas.drawCircle(m[k], 1.8, crease);
+        }
       }
     }
   }

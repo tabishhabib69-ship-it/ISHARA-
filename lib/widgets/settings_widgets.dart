@@ -11,7 +11,7 @@ Color kSettingsBg(bool isDark) =>
     isDark ? AppColors.backgroundDark : AppColors.background;
 Color kSettingsCard(bool isDark) => glassFill(isDark);
 Color kSettingsSolid(bool isDark) =>
-    isDark ? const Color(0xFF1C2629) : Colors.white;
+    isDark ? const Color(0xFF293044) : Colors.white;
 Color kSettingsTitle(bool isDark) => isDark ? Colors.white : AppColors.darkBlue;
 Color kSettingsSub(bool isDark) =>
     isDark ? Colors.white54 : AppColors.textLight;

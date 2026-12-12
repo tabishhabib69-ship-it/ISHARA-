@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import '../services/tflite_service.dart';
 import '../theme/app_colors.dart';
+import '../learning/curriculum.dart';
+import '../learning/learning_progress_service.dart';
+import 'practice_screen.dart';
 
 /// A single browsable sign (label + optional image path).
 class SignEntry {
@@ -16,12 +20,15 @@ class SignDetailScreen extends StatefulWidget {
   final List<SignEntry> signs;
   final int initialIndex;
   final Set<String> learnedSigns;
+  /// When set, a "Practice" button checks the user's sign with the camera.
+  final SignLanguage? language;
 
   const SignDetailScreen({
     super.key,
     required this.signs,
     required this.initialIndex,
     required this.learnedSigns,
+    this.language,
   });
 
   @override
@@ -45,6 +52,15 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
     super.initState();
     _index = widget.initialIndex.clamp(0, widget.signs.length - 1);
     _learned = {...widget.learnedSigns};
+    _rememberLesson();
+  }
+
+  /// Feeds "Continue from last lesson" on the Learning Path dashboard.
+  void _rememberLesson() {
+    final l = widget.language;
+    if (l == null) return;
+    LearningProgressService.instance
+        .setLastLesson(pathLangFor(l), _current.label);
   }
 
   SignEntry get _current => widget.signs[_index];
@@ -61,6 +77,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
     final next = _index + delta;
     if (next < 0 || next >= widget.signs.length) return;
     setState(() => _index = next);
+    _rememberLesson();
   }
 
   void _toggleLearned() {
@@ -84,7 +101,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
         body: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
+              colors: [Color(0xFF7567F8), Color(0xFF5646D8)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -105,6 +122,10 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
                         const SizedBox(height: 32),
                         _buildTipCard(),
                         const SizedBox(height: 28),
+                        if (widget.language != null) ...[
+                          _buildPracticeButton(),
+                          const SizedBox(height: 14),
+                        ],
                         _buildLearnedButton(),
                         const SizedBox(height: 40),
                       ],
@@ -310,6 +331,51 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPracticeButton() {
+    return GestureDetector(
+      onTap: () async {
+        final passed = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PracticeScreen(
+              language: widget.language!,
+              target: _current.label,
+              imagePath: _current.imagePath,
+              hasNext: _hasNext,
+            ),
+          ),
+        );
+        if (passed == true && mounted) {
+          setState(() => _learned.add(_current.label));
+          if (_hasNext) _go(1);
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 15),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.videocam_rounded, color: AppColors.primary, size: 22),
+            SizedBox(width: 10),
+            Text(
+              'Practice with camera',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'Poppins',
+                fontSize: 15,
               ),
             ),
           ],

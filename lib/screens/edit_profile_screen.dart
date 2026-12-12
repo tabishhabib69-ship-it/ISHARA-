@@ -226,7 +226,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(28),
               gradient: const LinearGradient(
-                colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
+                colors: [Color(0xFF7567F8), Color(0xFF5646D8)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),

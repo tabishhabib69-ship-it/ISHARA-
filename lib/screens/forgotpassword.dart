@@ -36,7 +36,7 @@ class _ForgotpasswordState extends State<ForgotPassword> {
         context: context,
         builder: (_) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          backgroundColor: Colors.white,
+          backgroundColor: const Color(0xFF293044),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -46,9 +46,9 @@ class _ForgotpasswordState extends State<ForgotPassword> {
                 child: const Icon(Icons.mark_email_read_outlined, color: Colors.green, size: 36),
               ),
               const SizedBox(height: 16),
-              const Text("Reset Email Sent", style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w800, fontSize: 18, color: AppColors.darkBlue)),
+              Text("Reset Email Sent", style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w800, fontSize: 18, color: AppColors.darkBlue)),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 "We've sent a password reset link to your email address.",
                 style: TextStyle(fontFamily: 'Poppins', fontSize: 13, color: AppColors.textLight, height: 1.5),
                 textAlign: TextAlign.center,
@@ -57,7 +57,7 @@ class _ForgotpasswordState extends State<ForgotPassword> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(Icons.info_outline_rounded, color: Colors.amber, size: 16),
@@ -105,7 +105,7 @@ class _ForgotpasswordState extends State<ForgotPassword> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             color: AppColors.darkBlue,
             size: 20,
@@ -125,7 +125,7 @@ class _ForgotpasswordState extends State<ForgotPassword> {
                   const SizedBox(height: 40),
 
                   // 🔥 TITLE (TEAM STYLE)
-                  const Text(
+                  Text(
                     "Forgot Password?",
                     style: TextStyle(
                       fontSize: 32,
@@ -137,7 +137,7 @@ class _ForgotpasswordState extends State<ForgotPassword> {
 
                   const SizedBox(height: 12),
 
-                  const Text(
+                  Text(
                     "Don't worry! It happens. Please enter the email associated with your account.",
                     style: TextStyle(
                       fontSize: 15,

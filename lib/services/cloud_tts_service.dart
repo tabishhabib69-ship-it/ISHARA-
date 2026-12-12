@@ -26,8 +26,11 @@ class CloudTtsService {
   final Dio _dio = Dio();
   final AudioPlayer _player = AudioPlayer();
 
-  bool get isConfigured =>
+  /// Whether a key is set, without creating a service (and its audio player).
+  static bool get isKeyConfigured =>
       _apiKey.isNotEmpty && _apiKey != 'YOUR_API_KEY_HERE';
+
+  bool get isConfigured => isKeyConfigured;
 
   /// Emits when playback finishes — used to reset the UI's speaking state.
   Stream<void> get onComplete => _player.onPlayerComplete;

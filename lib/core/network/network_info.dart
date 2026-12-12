@@ -1,5 +1,4 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:dartz/dartz.dart' as ConnectivityResult;
 
 /// Utility to check network availability before making API calls.
 ///

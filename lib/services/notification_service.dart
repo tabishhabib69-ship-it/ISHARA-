@@ -108,6 +108,31 @@ class NotificationService {
         AppNotification(title: title, body: body, time: DateTime.now(), type: type));
   }
 
+  /// Chat message / connection request notification. Uses its own channel
+  /// and is NOT logged to the tips inbox (chats have their own unread list).
+  Future<void> showMessage(String title, String body) async {
+    await init();
+    try {
+      final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'ishara_messages',
+            'Messages',
+            channelDescription: 'New chat messages and connection requests',
+            importance: Importance.high,
+            priority: Priority.high,
+            icon: '@mipmap/launcher_icon',
+            category: AndroidNotificationCategory.message,
+          ),
+        ),
+      );
+    } catch (_) {/* ignore */}
+  }
+
   /// Schedule a daily reminder at [hour]:[minute] (best-effort).
   Future<void> _scheduleDaily(
       int id, int hour, int minute, String title, String body) async {
@@ -180,6 +205,8 @@ class NotificationService {
 
       // Foreground: FCM does NOT auto-display, so show it ourselves + log it.
       FirebaseMessaging.onMessage.listen((RemoteMessage msg) {
+        // Chat pushes: the running app already shows these (MessagingHub).
+        if (msg.data['type'] == 'chat') return;
         final n = msg.notification;
         final title = n?.title ?? msg.data['title'] ?? 'Ishara';
         final body = n?.body ?? msg.data['body'] ?? '';

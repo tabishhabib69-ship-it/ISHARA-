@@ -1,30 +1,43 @@
+import '../services/camera_guidance.dart';
+import '../widgets/camera_guidance_overlay.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:camera/camera.dart';
-import 'package:flutter_tts/flutter_tts.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:permission_handler/permission_handler.dart';
 import '../theme/app_colors.dart';
-import '../widgets/glass.dart';
+
 import '../widgets/custom_error_ui.dart';
+import '../widgets/translate_widgets.dart';
+import '../widgets/translation_output_card.dart';
+import '../core/repositories/history_repository.dart';
+import '../services/speech_controller.dart';
+import '../services/translate_language.dart';
+import '../widgets/whatsapp_send_sheet.dart';
+import '../messaging/screens/select_recipient_screen.dart';
+import '../services/sentence_service.dart';
+import '../services/word_recognizer.dart';
 import '../services/tflite_service.dart';
 import '../services/landmark_processor.dart';
 import '../services/prediction_smoother.dart';
-import '../services/cloud_tts_service.dart';
+
 import '../services/voice_guide_service.dart';
-import '../services/word_features.dart';
+
 import '../services/word_labels.dart';
 
 class CameraTranslateScreen extends StatefulWidget {
-  const CameraTranslateScreen({super.key});
+  /// When true (opened from Conversation mode) the screen shows a
+  /// "Send to chat" button that returns the detected text to the caller.
+  final bool pickMode;
+  const CameraTranslateScreen({super.key, this.pickMode = false});
   @override
   State<CameraTranslateScreen> createState() => _CameraTranslateScreenState();
 }
 
 class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
+  final CameraGuidanceController _guidance = CameraGuidanceController();
   static const _landmarkChannel = MethodChannel('com.example.signora/hand_landmark');
 
   CameraController? _cameraController;
@@ -62,31 +75,31 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   final SignoraInferenceService _inferenceService = SignoraInferenceService();
   // Temporal majority-vote smoother — balanced window (3 of the last 4): fast
   // enough for real-time auto-add, but accurate enough to reject misreads.
-  final PredictionSmoother _smoother =
-      PredictionSmoother(bufferSize: 4, minVoteCount: 3);
+  // Urdu has 37 look-alike letters, so it needs stronger agreement (5 of the
+  // last 6 frames, each >= 80% sure) before a letter locks in. This is what
+  // stops random letters being added while the hand moves between signs.
+  static PredictionSmoother _smootherFor(SignLanguage l) =>
+      l == SignLanguage.psl
+          ? PredictionSmoother(bufferSize: 6, minVoteCount: 5, confThreshold: 0.80)
+          : PredictionSmoother(bufferSize: 4, minVoteCount: 3);
+  late PredictionSmoother _smoother = _smootherFor(_selectedLanguage);
   SignLanguage _selectedLanguage = SignLanguage.asl;
   bool _mlReady = false;
   bool _modelMissing = false; // the selected language's .tflite isn't installed
   // Languages whose model isn't installed — their chips show "Soon".
   final Set<SignLanguage> _unavailable = {};
 
-  // ── Word mode (dynamic signs) ────────────────────────────────────────────
-  // Frames are collected while hands are visible. While signing, the latest
-  // ~2 s are classified every few frames and a word is added as soon as two
-  // checks in a row agree with high confidence. If that never happens, the
-  // whole clip is classified once the hands drop.
-  final List<List<List<List<double>>?>> _clip = [];
-  DateTime _lastHandTime = DateTime.now();
-  DateTime _wordCooldownUntil = DateTime.fromMillisecondsSinceEpoch(0);
-  int _framesSinceTry = 0;
-  bool _wordBusy = false;
+  // ── Word mode (dynamic signs): recognition logic is in WordRecognizer ────
+  late final WordRecognizer _words = WordRecognizer(
+    inference: _inferenceService,
+    language: _selectedLanguage,
+    onStatus: _onWordStatus,
+    onCommit: _onWordCommit,
+    onUncertain: _onWordUncertain,
+  );
   // Other likely words for the last added word; tap one to swap it in.
   List<WordGuess> _wordAlternatives = const [];
   String _lastWordText = '';
-  static const _wordEndGapMs = 450;      // hands gone this long → sign finished
-  static const _wordMaxFrames = 45;      // ~6 s: classify even if hands stay up
-  static const _wordPeekEvery = 5;       // frames between "maybe…" previews
-  static const _wordMinConfidence = 0.40;
 
   static String _languageName(SignLanguage l) => switch (l) {
         SignLanguage.asl => 'English',
@@ -96,8 +109,6 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
         SignLanguage.pslWords => 'PSL Words',
       };
 
-
-
   Future<void> _checkAvailableModels() async {
     for (final lang in SignLanguage.values) {
       final ok = await _inferenceService.isModelAvailable(lang);
@@ -106,221 +117,36 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     if (mounted) setState(() {});
   }
 
-  // ── Text-to-Speech (premium cloud voice + on-device fallback) ───────────
-  final FlutterTts _tts = FlutterTts();
-  final CloudTtsService _cloudTts = CloudTtsService();
-  bool _isSpeaking = false;
-  bool _isPaused = false;
-  List<String> _speechChunks = [];
-  int _currentChunkIndex = 0;
-  bool _isUrduSpeech = false;
-  double _speechRate = 0.52; // Slow=0.38, Normal=0.52, Fast=0.75
+  // ── Text-to-Speech + history (logic lives in their own classes) ─────────
+  late final SpeechController _speech = SpeechController(
+    onMessage: (msg, {bool isError = true}) {
+      if (mounted) CustomErrorUI.showSnackBar(context, msg, isError: isError);
+    },
+  );
+  final HistoryRepository _history = HistoryRepository();
+
+  // ── Make sentence (words → proper sentence) ──────────────────────────────
+  final SentenceService _sentences = SentenceService();
+  bool _sentenceBusy = false;
+  // Sentence mode: when the user stops a word-signing session, turn the words
+  // into a sentence automatically and offer to send it on WhatsApp.
+  bool _autoSentence = true;
+  String? _beforeSentence; // text before the last "Make sentence", for Undo
 
   @override
   void initState() {
     super.initState();
+    // Start in whichever language was picked on the Home screen.
+    _selectedLanguage = selectedSignLanguage.value;
+    _smoother = _smootherFor(_selectedLanguage);
+    selectedSignLanguage.addListener(_onHomeLanguageChanged);
     _requestCameraPermission();
     _loadModel();
     _checkAvailableModels();
-    _initTts();
+    _speech.init();
   }
 
-  Future<void> _initTts() async {
-    await _tts.awaitSpeakCompletion(true);
-
-    // Prefer Google TTS engine (best quality on Android — beats Samsung/MIUI
-    // defaults). Silently ignored if it is not installed on this device.
-    await _tts.setSharedInstance(true);
-    try {
-      final engines = await _tts.getEngines as List?;
-      const googleEngine = 'com.google.android.tts';
-      if (engines != null && engines.contains(googleEngine)) {
-        await _tts.setEngine(googleEngine);
-      }
-    } catch (_) {}
-
-    _tts.setStartHandler(() {
-      if (mounted) setState(() => _isSpeaking = true);
-    });
-    _tts.setCompletionHandler(() {
-      if (mounted) setState(() => _isSpeaking = false);
-    });
-    _tts.setCancelHandler(() {
-      if (mounted) setState(() => _isSpeaking = false);
-    });
-    _tts.setErrorHandler((_) {
-      if (mounted) setState(() => _isSpeaking = false);
-    });
-    // Cloud playback finished → reset the speaking state.
-    _cloudTts.onComplete.listen((_) {
-      if (mounted) setState(() => _isSpeaking = false);
-    });
-  }
-
-  // ── Speak entry point (handles fresh start, pause, resume) ─────────────
-  Future<void> _speakText() async {
-    final text = _outputController.text.trim();
-    if (text.isEmpty) {
-      CustomErrorUI.showSnackBar(context, 'Nothing to speak yet — sign or type some text first');
-      return;
-    }
-
-    if (_isSpeaking) {
-      // Pause: stop engine, keep chunk position.
-      await _tts.stop();
-      await _cloudTts.stop();
-      if (mounted) setState(() { _isSpeaking = false; _isPaused = true; });
-      return;
-    }
-
-    if (_isPaused) {
-      // Resume from where we paused.
-      if (mounted) setState(() => _isPaused = false);
-      await _speakChunksOnDevice(_speechChunks, _currentChunkIndex, _isUrduSpeech);
-      return;
-    }
-
-    // Fresh start.
-    final isUrdu = RegExp(r'[؀-ۿ]').hasMatch(text);
-    _isUrduSpeech = isUrdu;
-
-    // Premium cloud TTS (no chunk/pause support — plays full text).
-    if (_cloudTts.isConfigured) {
-      try {
-        if (mounted) setState(() => _isSpeaking = true);
-        await _cloudTts.speak(text, isUrdu: isUrdu);
-        return; // onComplete listener resets _isSpeaking
-      } catch (_) {
-        if (mounted) setState(() => _isSpeaking = false);
-      }
-    }
-
-    // On-device: split into sentences for pause/resume support.
-    final chunks = _splitIntoChunks(text);
-    if (mounted) setState(() { _speechChunks = chunks; _currentChunkIndex = 0; });
-    await _speakChunksOnDevice(chunks, 0, isUrdu);
-  }
-
-  Future<void> _stopSpeech() async {
-    await _tts.stop();
-    await _cloudTts.stop();
-    if (mounted) {
-      setState(() {
-        _isSpeaking = false;
-        _isPaused = false;
-        _currentChunkIndex = 0;
-        _speechChunks = [];
-      });
-    }
-  }
-
-  // Split text into sentence-level chunks so pause/resume loses at most one sentence.
-  List<String> _splitIntoChunks(String text) {
-    final chunks = <String>[];
-    // Split on sentence-ending punctuation and newlines.
-    final regex = RegExp(r'[^.!?\n]+[.!?\n]?');
-    for (final m in regex.allMatches(text)) {
-      final chunk = m.group(0)!.trim();
-      if (chunk.isNotEmpty) chunks.add(chunk);
-    }
-    return chunks.isEmpty ? [text] : chunks;
-  }
-
-  Future<void> _speakChunksOnDevice(List<String> chunks, int startIndex, bool isUrdu) async {
-    try {
-      if (isUrdu) {
-        await _setUrduVoice();
-      } else {
-        await _setEnglishVoice();
-      }
-      await _tts.setSpeechRate(_speechRate);
-      await _tts.setPitch(1.05);
-      await _tts.setVolume(1.0);
-
-      for (int i = startIndex; i < chunks.length; i++) {
-        if (!mounted || _isPaused) break;
-        if (mounted) setState(() { _isSpeaking = true; _currentChunkIndex = i; });
-        await _tts.speak(chunks[i]);
-        if (!mounted || _isPaused) break;
-      }
-
-      if (mounted && !_isPaused) {
-        setState(() {
-          _isSpeaking = false;
-          _currentChunkIndex = 0;
-          _speechChunks = [];
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() { _isSpeaking = false; _isPaused = false; });
-        CustomErrorUI.showSnackBar(context, 'Could not play voice: $e');
-      }
-    }
-  }
-
-  /// Sets the best available English voice. Prefers a female Neural/Wavenet
-  /// voice from the Google engine; falls back to any en-US voice.
-  Future<void> _setEnglishVoice() async {
-    try {
-      final voices = await _tts.getVoices as List?;
-      if (voices != null) {
-        // Priority list: high-quality named Google voices first.
-        const preferred = [
-          'en-us-x-sfg#female_2-local',   // Google Neural (warm female)
-          'en-us-x-sfg-local',
-          'en-us-x-iob-local',
-          'en-US-language',
-        ];
-        for (final name in preferred) {
-          final match = voices.any((v) =>
-              (v is Map && (v['name'] as String?) == name));
-          if (match) {
-            await _tts.setVoice({'name': name, 'locale': 'en-US'});
-            return;
-          }
-        }
-        // Fallback: any en-US voice.
-        final enVoice = voices.firstWhere(
-          (v) => v is Map &&
-              ((v['locale'] as String?) ?? '').toLowerCase().startsWith('en-us'),
-          orElse: () => null,
-        );
-        if (enVoice != null) {
-          await _tts.setVoice({
-            'name': enVoice['name'] as String,
-            'locale': 'en-US',
-          });
-          return;
-        }
-      }
-    } catch (_) {}
-    // Last resort: just set the language.
-    await _tts.setLanguage('en-US');
-  }
-
-  /// Sets the best available Urdu voice. Falls back to en-US with a toast if
-  /// the Urdu voice data is not installed on this device.
-  Future<void> _setUrduVoice() async {
-    try {
-      final available = await _tts.isLanguageAvailable('ur-PK');
-      if (available == true) {
-        await _tts.setLanguage('ur-PK');
-        return;
-      }
-    } catch (_) {}
-    // Urdu not installed — use English and inform the user.
-    await _tts.setLanguage('en-US');
-    if (mounted) {
-      CustomErrorUI.showSnackBar(
-        context,
-        'Urdu voice not installed on this device. '
-        'To enable: Settings → General Management → '
-        'Language & Input → Text-to-speech → Google TTS → Install Urdu voice.',
-        isError: false,
-      );
-    }
-  }
+  void _onHomeLanguageChanged() => _switchLanguage(selectedSignLanguage.value);
 
   Future<void> _loadModel() async {
     final ok = await _inferenceService.loadModel(_selectedLanguage);
@@ -413,18 +239,23 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     } catch (_) {}
   }
 
-  void _stopTranslation() {
+  void _stopTranslation({bool autoSentence = false}) {
     _stopFrameStream();
     _smoother.reset();
-    _resetWordClip(); _wordAlternatives = const []; _lastWordText = '';
+    _words.reset(); _wordAlternatives = const []; _lastWordText = '';
+    _guidance.reset();
     _lastCommitted = '';
     if (_isTranslating && _translatedText.trim().isNotEmpty) {
       VoiceGuideService.instance
           .speak('Translation stopped. Your text so far is: $_translatedText');
       // Auto-save the session to History so it isn't lost if Save is forgotten.
-      if (!_isSaved && FirebaseAuth.instance.currentUser != null) _saveToHistory();
+      if (!_isSaved && _history.isSignedIn) _saveToHistory();
     }
     setState(() { _isTranslating = false; _currentSign = ''; _statusMessage = 'Position hand in camera view'; });
+    if (autoSentence && _autoSentence && _selectedLanguage.isWords &&
+        _translatedText.trim().isNotEmpty) {
+      _makeSentence(offerSend: true);
+    }
   }
 
   /// Called for every live camera frame while translating. Frames that arrive
@@ -477,8 +308,9 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
         }
         return;
       }
+      _guidance.onResult(result);
       if (_selectedLanguage.isWords) {
-        _wordFrame(result == null ? null : jsonDecode(result) as Map<String, dynamic>);
+        _words.frame(result == null ? null : jsonDecode(result) as Map<String, dynamic>);
         return;
       }
       if (result == null) {
@@ -574,142 +406,10 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     }
   }
 
-  /// One processed camera frame in word mode ([json] null = no hand).
-  void _wordFrame(Map<String, dynamic>? json) {
-    final now = DateTime.now();
-    final slots = <List<List<double>>?>[null, null];
-    final w = (json?['w'] as num?)?.toDouble() ?? 0;
-    final h = (json?['h'] as num?)?.toDouble() ?? 0;
-    for (final hand in (json?['hands'] as List<dynamic>? ?? const [])) {
-      final m = hand as Map<String, dynamic>;
-      final pts = (m['points'] as List<dynamic>)
-          .map((p) => _toDatasetFrame(
-              (p as List<dynamic>).map((v) => (v as num).toDouble()).toList(),
-              w,
-              h))
-          .toList();
-      final slot = m['side'] == 'Left' ? 0 : 1;
-      if (slots[slot] == null) {
-        slots[slot] = pts;
-      } else {
-        slots[1 - slot] ??= pts;
-      }
-    }
-    final hasHand = slots[0] != null || slots[1] != null;
-    if (now.isBefore(_wordCooldownUntil)) return; // just added a word
-    if (hasHand) {
-      _clip.add(slots);
-      _lastHandTime = now;
-      _framesSinceTry++;
-      if (_clip.length >= 8 && _framesSinceTry >= _wordPeekEvery && !_wordBusy) {
-        _framesSinceTry = 0;
-        _peekWord(List.of(_clip));
-      }
-    } else if (_clip.isNotEmpty) {
-      _clip.add(slots);
-    }
-    final ended = _clip.isNotEmpty &&
-        (now.difference(_lastHandTime).inMilliseconds > _wordEndGapMs ||
-            _clip.length >= _wordMaxFrames);
-    if (ended) {
-      final clip = List.of(_clip);
-      _resetWordClip();
-      _classifyFinalWord(clip);
-    } else if (_clip.isEmpty && mounted) {
-      setState(() => _statusMessage = 'Show a word sign, then lower your hands');
-    }
-  }
-
-  /// The word datasets were filmed in a different shape of frame than the
-  /// phone's portrait preview (PSL: 16:9 landscape webcams, ASL: 3:4 portrait
-  /// phones). MediaPipe's x/y are fractions of width/height, so the same hand
-  /// looks squashed or stretched unless the points are placed into a virtual
-  /// frame of the dataset's shape (same height or width, centred).
-  List<double> _toDatasetFrame(List<double> p, double w, double h) {
-    if (w <= 0 || h <= 0) return p;
-    final target = _selectedLanguage == SignLanguage.pslWords ? 16 / 9 : 3 / 4;
-    final phone = w / h;
-    if (target > phone) {
-      final vw = h * target; // wider virtual frame, same height
-      return [(p[0] * w + (vw - w) / 2) / vw, p[1]];
-    } else {
-      final vh = w / target; // taller virtual frame, same width
-      return [p[0], (p[1] * h + (vh - h) / 2) / vh];
-    }
-  }
-
-  void _resetWordClip() {
-    _clip.clear();
-    _framesSinceTry = 0;
-  }
-
-  /// Best guesses for [clip], best first. The clip and its mirror image are
-  /// both classified and averaged (left- and right-handed signing).
-  Future<List<WordGuess>> _predictWord(List<List<List<List<double>>?>> clip) async {
-    final lang = _selectedLanguage;
-    final key = lang.code;
-    List<List<List<List<double>>?>> mirror(List<List<List<List<double>>?>> c) => [
-          for (final f in c)
-            [
-              for (final hand in f)
-                hand == null ? null : [for (final pt in hand) [1 - pt[0], pt[1]]]
-            ]
-        ];
-    final runs = await Future.wait([
-      _inferenceService.predictWordAsync(
-          WordFeatures.extract(clip, lang.wordHands), WordFeatures.seqLen),
-      _inferenceService.predictWordAsync(
-          WordFeatures.extract(mirror(clip), lang.wordHands), WordFeatures.seqLen),
-    ]);
-    if (!mounted || lang != _selectedLanguage) return const [];
-    final score = <String, double>{};
-    for (final run in runs) {
-      for (final g in run) {
-        score[g.label] = (score[g.label] ?? 0) + g.confidence / runs.length;
-      }
-    }
-    final out = [
-      for (final e in score.entries)
-        if (WordLabels.isShown(key, e.key)) WordGuess(e.key, e.value)
-    ]..sort((a, b) => b.confidence.compareTo(a.confidence));
-    return out;
-  }
-
-  /// While signing: show what the model thinks so far (never added to text).
-  Future<void> _peekWord(List<List<List<List<double>>?>> clip) async {
-    _wordBusy = true;
-    try {
-      final top = await _predictWord(clip);
-      if (top.isEmpty || _clip.isEmpty || !mounted) return;
-      setState(() => _statusMessage =
-          'Reading sign… maybe "${WordLabels.display(_selectedLanguage.code, top.first.label)}"');
-    } finally {
-      _wordBusy = false;
-    }
-  }
-
-  /// Hands dropped (sign finished): classify the whole movement once.
-  Future<void> _classifyFinalWord(List<List<List<List<double>>?>> clip) async {
-    final handFrames = clip.where((f) => f[0] != null || f[1] != null).length;
-    if (handFrames < 5) return;
-    final top = await _predictWord(clip);
-    if (top.isEmpty || !mounted) return;
-    final g = top.first;
-    if (g.confidence >= _wordMinConfidence) {
-      _commitWord(g, top.skip(1).take(3).where((a) => a.confidence >= 0.05).toList());
-    } else {
-      setState(() {
-        _wordAlternatives = top.take(3).toList();
-        _lastWordText = '';
-        _statusMessage = 'Not sure — tap the right word below, or sign again';
-      });
-    }
-  }
-
-  void _commitWord(WordGuess g, List<WordGuess> alternatives) {
+  /// A word was recognised by [WordRecognizer]: append it to the text.
+  void _onWordCommit(WordGuess g, List<WordGuess> alternatives) {
+    if (!mounted) return;
     final word = WordLabels.display(_selectedLanguage.code, g.label);
-    _resetWordClip();
-    _wordCooldownUntil = DateTime.now().add(const Duration(milliseconds: 600));
     setState(() {
       _confidence = g.confidence;
       _currentSign = word;
@@ -721,6 +421,20 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
       _statusMessage = 'Added "$word"';
     });
     VoiceGuideService.instance.speak(WordLabels.english(g.label), interrupt: false);
+  }
+
+  /// Clip classified but too uncertain: let the user pick from the top guesses.
+  void _onWordUncertain(List<WordGuess> top) {
+    if (!mounted) return;
+    setState(() {
+      _wordAlternatives = top;
+      _lastWordText = '';
+      _statusMessage = 'Not sure — tap the right word below, or sign again';
+    });
+  }
+
+  void _onWordStatus(String status) {
+    if (mounted) setState(() => _statusMessage = status);
   }
 
   /// User tapped an alternative: replace the last added word with it.
@@ -755,19 +469,24 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     }
     _stopTranslation();
     _smoother.reset();
-    _resetWordClip(); _wordAlternatives = const []; _lastWordText = '';
-    setState(() { _selectedLanguage = lang; _mlReady = false; _modelMissing = false; _translatedText = ''; });
+    _words.reset(); _wordAlternatives = const []; _lastWordText = '';
+    setState(() { _selectedLanguage = lang; _words.language = lang; _smoother = _smootherFor(lang); _mlReady = false; _modelMissing = false; _translatedText = ''; });
+    // Keep Home's toggle in sync (after the state is updated, so the listener
+    // sees the same language and does nothing).
+    selectedSignLanguage.value = lang;
     await _loadModel();
   }
 
   @override
   void dispose() {
+    selectedSignLanguage.removeListener(_onHomeLanguageChanged);
     _stopFrameStream();
     _cameraController?.dispose();
     _outputController.dispose();
     _inferenceService.dispose();
-    _tts.stop();
-    _cloudTts.dispose();
+    _guidance.dispose();
+    _words.dispose();
+    _speech.dispose();
     super.dispose();
   }
 
@@ -784,9 +503,11 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
           _buildLanguageSwitcher(), const SizedBox(height: 12),
           _buildCameraView(), const SizedBox(height: 10),
           _buildCurrentSignBadge(), const SizedBox(height: 10),
-          if (_lastError.isNotEmpty) ...[_buildErrorPanel(), const SizedBox(height: 10)],
+          if (_lastError.isNotEmpty) ...[TranslateErrorPanel(error: _lastError), const SizedBox(height: 10)],
           if (_isTranslating) ...[_buildCaptureControls(isDark), const SizedBox(height: 14)],
-          _buildScanControls(), const SizedBox(height: 20),
+          _buildScanControls(),
+          if (_selectedLanguage.isWords) _buildAutoSentenceToggle(),
+          const SizedBox(height: 20),
           _buildTranslationOutputCard(isDark),
           const SizedBox(height: 120),
         ]),
@@ -801,7 +522,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
       elevation: 0, centerTitle: true,
       title: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: isDark ? const Color(0xFF1C2629) : AppColors.iconBg, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: isDark ? const Color(0xFF293044) : AppColors.iconBg, borderRadius: BorderRadius.circular(14)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: _mlReady ? AppColors.success : (_modelMissing ? AppColors.error : Colors.orange), shape: BoxShape.circle)),
           const SizedBox(width: 8),
@@ -833,12 +554,12 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     final soon = _unavailable.contains(lang);
     return Expanded(child: GestureDetector(onTap: () => _switchLanguage(lang),
       child: AnimatedContainer(duration: const Duration(milliseconds: 200), padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(color: active ? AppColors.primary.withValues(alpha: 0.12) : Colors.white, borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: active ? AppColors.primary : Colors.grey.shade200, width: active ? 1.5 : 1)),
+        decoration: BoxDecoration(color: active ? AppColors.primary : const Color(0xFF141B2E), borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: active ? AppColors.primary : Colors.white.withValues(alpha: 0.12), width: active ? 1.5 : 1)),
         child: Opacity(
           opacity: soon ? 0.55 : 1,
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: active ? AppColors.primary : AppColors.textLight, fontFamily: 'Poppins')),
+            Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: active ? Colors.white : const Color(0xFFC9CFE6), fontFamily: 'Poppins')),
             if (soon) ...[
               const SizedBox(width: 4),
               Container(
@@ -851,33 +572,6 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
         ))));
   }
 
-  Widget _buildErrorPanel() => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: AppColors.error.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(children: [
-          const Icon(Icons.bug_report_rounded, color: AppColors.error, size: 18),
-          const SizedBox(width: 8),
-          const Expanded(child: Text('Full error (tap to copy)',
-              style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 13, fontFamily: 'Poppins'))),
-          GestureDetector(
-            onTap: () { Clipboard.setData(ClipboardData(text: _lastError)); CustomErrorUI.showSnackBar(context, 'Error copied', isError: false); },
-            child: const Icon(Icons.copy_rounded, color: AppColors.error, size: 16),
-          ),
-        ]),
-        const SizedBox(height: 8),
-        SelectableText(_lastError,
-            style: const TextStyle(color: AppColors.error, fontSize: 12, fontFamily: 'monospace', height: 1.4)),
-      ],
-    ));
-
   Widget _buildCurrentSignBadge() {
     final alts = _selectedLanguage.isWords ? _wordAlternatives : const <WordGuess>[];
     if (_currentSign.isEmpty && alts.isEmpty) return const SizedBox.shrink();
@@ -886,7 +580,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
       if (alts.isNotEmpty) ...[
         const SizedBox(height: 8),
         Text(_lastWordText.isEmpty ? 'Which word was it?' : 'Wrong word? Tap the right one:',
-            style: const TextStyle(fontSize: 12, color: AppColors.textLight, fontFamily: 'Poppins')),
+            style: TextStyle(fontSize: 12, color: AppColors.textLight, fontFamily: 'Poppins')),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
           for (final a in alts)
@@ -906,7 +600,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   Widget _signBadge() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF3DB5A6), Color(0xFF23867A)]), borderRadius: BorderRadius.circular(20),
+      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF7567F8), Color(0xFF5646D8)]), borderRadius: BorderRadius.circular(20),
           boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))]),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(_currentSign.toUpperCase(), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white, fontFamily: 'Poppins', letterSpacing: 2)),
@@ -927,6 +621,58 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     });
   }
 
+  Future<void> _makeSentence({bool offerSend = false}) async {
+    final text = _translatedText.trim();
+    if (text.isEmpty) {
+      CustomErrorUI.showSnackBar(context, 'Nothing to turn into a sentence yet — sign some words first');
+      return;
+    }
+    setState(() => _sentenceBusy = true);
+    final result = await _sentences.build(text);
+    if (!mounted) return;
+    setState(() {
+      _sentenceBusy = false;
+      if (result.text.isNotEmpty) {
+        _beforeSentence = _translatedText;
+        _translatedText = result.text;
+        _isSaved = false;
+      }
+    });
+    if (offerSend && result.text.isNotEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          duration: const Duration(seconds: 8),
+          content: Text(result.usedAi
+              ? 'Sentence ready'
+              : result.aiNotEnabled
+                  ? 'AI is not enabled for this project yet — basic sentence made. Check it first'
+                  : 'Basic sentence made (AI unavailable) — check it first'),
+          action: SnackBarAction(
+            label: 'WhatsApp',
+            onPressed: () => showWhatsAppSendSheet(context, _translatedText.trim()),
+          ),
+        ));
+    } else if (!result.usedAi) {
+      CustomErrorUI.showSnackBar(
+          context,
+          result.aiNotEnabled
+              ? 'AI is not enabled for this project yet (Firebase AI Logic) — made a basic sentence. Check it before sending.'
+              : 'Offline / AI unavailable — made a basic sentence. Check it before sending.',
+          isError: false);
+    }
+  }
+
+  void _undoSentence() {
+    final before = _beforeSentence;
+    if (before == null) return;
+    setState(() {
+      _translatedText = before;
+      _beforeSentence = null;
+      _isSaved = false;
+    });
+  }
+
   Future<void> _saveToHistory() async {
     final text = _translatedText.trim();
     if (text.isEmpty) {
@@ -934,25 +680,19 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
       return;
     }
     if (_isSaved) {
-      _showAlreadySavedDialog();
+      showAlreadySavedDialog(context);
       return;
     }
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
+    if (!_history.isSignedIn) {
       CustomErrorUI.showSnackBar(context, 'Please sign in to save history');
       return;
     }
     try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .collection('history')
-          .add({
-        'text': text,
-        'language': _languageName(_selectedLanguage),
-        'confidence': (_confidence * 100).round(),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      await _history.saveTranslation(
+        text: text,
+        language: _languageName(_selectedLanguage),
+        confidence: _confidence,
+      );
       if (mounted) {
         setState(() => _isSaved = true);
         CustomErrorUI.showSnackBar(context, 'Saved to History!', isError: false);
@@ -960,60 +700,6 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     } catch (e) {
       if (mounted) CustomErrorUI.showSnackBar(context, 'Could not save: $e');
     }
-  }
-
-  void _showAlreadySavedDialog() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1C2629) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.success.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.check_circle_rounded,
-                color: AppColors.success, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            'Already Saved',
-            style: TextStyle(
-              fontFamily: 'Poppins',
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-              color: isDark ? Colors.white : const Color(0xFF161F22),
-            ),
-          ),
-        ]),
-        content: Text(
-          'This translation has already been saved to your history. Keep signing to add more!',
-          style: TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 13,
-            height: 1.5,
-            color: isDark ? Colors.white70 : AppColors.textLight,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Got it',
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildCaptureControls(bool isDark) {
@@ -1024,35 +710,14 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
         // Helpers: Space · Delete · Clear
         Row(
           children: [
-            Expanded(child: _miniControl(isDark, Icons.space_bar_rounded, 'Space', _addSpace)),
+            Expanded(child: TranslateMiniControl(isDark: isDark, icon: Icons.space_bar_rounded, label: 'Space', onTap: _addSpace)),
             const SizedBox(width: 10),
-            Expanded(child: _miniControl(isDark, Icons.backspace_outlined, 'Delete', _backspace)),
+            Expanded(child: TranslateMiniControl(isDark: isDark, icon: Icons.backspace_outlined, label: 'Delete', onTap: _backspace)),
             const SizedBox(width: 10),
-            Expanded(child: _miniControl(isDark, Icons.clear_all_rounded, 'Clear',
-                () => setState(() => _translatedText = ''))),
+            Expanded(child: TranslateMiniControl(isDark: isDark, icon: Icons.clear_all_rounded, label: 'Clear', onTap: () => setState(() => _translatedText = ''))),
           ],
         ),
       ],
-    );
-  }
-
-  Widget _miniControl(bool isDark, IconData icon, String label, VoidCallback onTap) {
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: isDark ? Colors.white70 : AppColors.darkBlue,
-        side: BorderSide(color: isDark ? Colors.white24 : Colors.grey.shade300),
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      onPressed: onTap,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 16),
-          const SizedBox(width: 5),
-          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Poppins')),
-        ],
-      ),
     );
   }
 
@@ -1090,6 +755,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
             IconButton(icon: Icon(_isFlashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded, color: _isFlashOn ? Colors.amber : Colors.white, size: 18), onPressed: _toggleFlash),
             IconButton(icon: const Icon(Icons.flip_camera_ios_rounded, color: Colors.white, size: 18), onPressed: _toggleCamera),
           ]))),
+        if (_isCameraReady && _isTranslating) Positioned(top: 16, left: 16, right: 110, child: Align(alignment: Alignment.centerLeft, child: CameraGuidanceOverlay(controller: _guidance))),
         if (_isCameraReady && _isTranslating) Positioned(bottom: 10, left: 12, right: 12, child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(10)),
@@ -1106,16 +772,28 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
         top: BorderSide(color: AppColors.success.withValues(alpha: 0.8), width: 3),
         left: BorderSide(color: AppColors.success.withValues(alpha: 0.8), width: 3))))));
 
+  Widget _buildAutoSentenceToggle() => SwitchListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+        dense: true,
+        activeColor: AppColors.primary,
+        title: Text('Make a sentence when I stop',
+            style: TextStyle(fontSize: 13, color: AppColors.textMedium, fontFamily: 'Poppins')),
+        subtitle: Text('Sign words with a short pause between them',
+            style: TextStyle(fontSize: 11, color: AppColors.textLight, fontFamily: 'Poppins')),
+        value: _autoSentence,
+        onChanged: (v) => setState(() => _autoSentence = v),
+      );
+
   Widget _buildScanControls() => AnimatedContainer(
     duration: const Duration(milliseconds: 300), width: double.infinity,
     decoration: BoxDecoration(borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(colors: _isTranslating ? [AppColors.error, const Color(0xFFD9383A)] : [Color(0xFF3DB5A6), Color(0xFF23867A)]),
+        gradient: LinearGradient(colors: _isTranslating ? [AppColors.error, const Color(0xFFD9383A)] : [Color(0xFF7567F8), Color(0xFF5646D8)]),
         boxShadow: [BoxShadow(color: (_isTranslating ? AppColors.error : AppColors.primary).withValues(alpha: 0.3), blurRadius: 15, offset: const Offset(0, 6))]),
     child: Material(color: Colors.transparent, borderRadius: BorderRadius.circular(20), clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
           if (!_mlReady) { CustomErrorUI.showSnackBar(context, 'Model loading, please wait...'); return; }
-          if (_isTranslating) { _stopTranslation(); } else { _startTranslation(); }
+          if (_isTranslating) { _stopTranslation(autoSentence: true); } else { _startTranslation(); }
         },
         child: Padding(padding: const EdgeInsets.symmetric(vertical: 18),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -1124,191 +802,42 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
                 style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5, fontFamily: 'Poppins')),
           ])))));
 
-  // Unified output card: shows the signed text in an EDITABLE box (read it,
-  // edit it, or type your own), with a prominent Speak button so any text —
-  // signed or typed — can be spoken aloud. Replaces the old separate
-  // "Text to Speech" tab entirely.
-  Widget _buildTranslationOutputCard(bool isDark) {
-    final hasText = _translatedText.trim().isNotEmpty;
-    final innerBg = isDark ? const Color(0xFF121A1C) : AppColors.background;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: glassFill(isDark),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04), blurRadius: 20, offset: const Offset(0, 8))],
-        border: Border.all(color: isDark ? Colors.white12 : AppColors.background, width: 2),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // ── Header ──
-        Row(children: [
-          Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: AppColors.iconBg, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.translate_rounded, color: AppColors.primary, size: 18)),
-          const SizedBox(width: 10),
-          Text('Translation', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: isDark ? Colors.white : AppColors.darkBlue, fontFamily: 'Poppins')),
-          const Spacer(),
-          if (hasText) ...[
-            IconButton(
-                icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.textLight),
-                tooltip: 'Copy',
-                onPressed: () { Clipboard.setData(ClipboardData(text: _translatedText)); CustomErrorUI.showSnackBar(context, 'Copied!', isError: false); },
-                constraints: const BoxConstraints(), padding: const EdgeInsets.all(6)),
-            const SizedBox(width: 4),
-            IconButton(
-                icon: const Icon(Icons.clear_rounded, size: 18, color: AppColors.textLight),
-                tooltip: 'Clear',
-                onPressed: () => setState(() { _translatedText = ''; _isSaved = false; }),
-                constraints: const BoxConstraints(), padding: const EdgeInsets.all(6)),
-          ],
-        ]),
-        const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: Color(0xFFEAF3F4))),
-
-        // ── Editable output box — signs auto-fill here; user can also type ──
-        Container(
-          decoration: BoxDecoration(
-            color: innerBg,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE1ECEE)),
-          ),
-          child: TextField(
-            controller: _outputController,
-            minLines: 2,
-            maxLines: 6,
-            textAlignVertical: TextAlignVertical.top,
-            keyboardType: TextInputType.multiline,
-            scrollPhysics: const BouncingScrollPhysics(),
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: isDark ? Colors.white : AppColors.textDark, height: 1.4, fontFamily: 'Poppins', letterSpacing: 1),
-            cursorColor: AppColors.primary,
-            decoration: InputDecoration(
-              hintText: 'Sign to build text — or type here — then tap Speak',
-              hintStyle: TextStyle(color: isDark ? Colors.white38 : AppColors.textLight.withValues(alpha: 0.7), fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'Poppins', letterSpacing: 0),
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.all(16),
-            ),
-            onChanged: (_) => setState(() => _isSaved = false),
-          ),
-        ),
-
-        // ── Confidence + active model ──
-        if (_confidence > 0) ...[
-          const SizedBox(height: 10),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Row(children: [
-              const Icon(Icons.check_circle_outline_rounded, size: 13, color: AppColors.success), const SizedBox(width: 4),
-              Text('Confidence: ${(_confidence * 100).toInt()}%', style: const TextStyle(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Poppins')),
-            ]),
-            Text(
-                '${_languageName(_selectedLanguage)} Model',
-                style: TextStyle(color: AppColors.textLight.withValues(alpha: 0.7), fontSize: 11, fontFamily: 'Poppins')),
-          ]),
-        ],
-
-        const SizedBox(height: 14),
-        // ── Speed selector ────────────────────────────────────────────────────
-        Row(children: [
-          Text('Speed:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Poppins', color: isDark ? Colors.white60 : AppColors.textLight)),
-          const SizedBox(width: 8),
-          for (final option in [('Slow', 0.38), ('Normal', 0.52), ('Fast', 0.75)]) ...[
-            GestureDetector(
-              onTap: () => setState(() => _speechRate = option.$2),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                decoration: BoxDecoration(
-                  color: _speechRate == option.$2
-                      ? AppColors.primary
-                      : (isDark ? Colors.white10 : const Color(0xFFE3EEF0)),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  option.$1,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    fontFamily: 'Poppins',
-                    color: _speechRate == option.$2 ? Colors.white : (isDark ? Colors.white70 : AppColors.primary),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-          ],
-        ]),
-        const SizedBox(height: 12),
-        // ── Actions: Speak/Pause/Resume + Stop + Save ─────────────────────────
-        Row(children: [
-          // Primary action button: Speak → Pause (when playing) → Resume (when paused)
-          Expanded(
-            flex: 2,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _isPaused
-                    ? const Color(0xFF059669)   // green = resume
-                    : _isSpeaking
-                        ? const Color(0xFFF59E0B) // amber = pause
-                        : AppColors.primary,      // blue = speak
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                elevation: 3,
-              ),
-              icon: Icon(
-                _isPaused ? Icons.play_arrow_rounded
-                    : _isSpeaking ? Icons.pause_rounded
-                        : Icons.volume_up_rounded,
-                size: 20,
-              ),
-              label: Text(
-                _isPaused ? 'Resume' : _isSpeaking ? 'Pause' : 'Speak',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Poppins'),
-              ),
-              onPressed: _speakText,
-            ),
-          ),
-          // Stop button — visible only when speaking or paused
-          if (_isSpeaking || _isPaused) ...[
-            const SizedBox(width: 8),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                elevation: 3,
-              ),
-              onPressed: _stopSpeech,
-              child: const Icon(Icons.stop_rounded, size: 20),
-            ),
-          ],
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 1,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _isSaved ? AppColors.success : AppColors.primary,
-                side: BorderSide(color: (_isSaved ? AppColors.success : AppColors.primary).withValues(alpha: 0.5)),
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-              icon: Icon(_isSaved ? Icons.check_circle_rounded : Icons.save_rounded, size: 18),
-              label: Text(_isSaved ? 'Saved' : 'Save',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Poppins')),
-              onPressed: _saveToHistory,
-            ),
-          ),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Icon(Icons.info_outline_rounded, size: 13, color: AppColors.textLight.withValues(alpha: 0.7)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              'Speaks aloud — auto-detects English & Urdu, works offline too.',
-              style: TextStyle(color: AppColors.textLight.withValues(alpha: 0.8), fontSize: 11, fontFamily: 'Poppins'),
-            ),
-          ),
-        ]),
-      ]),
-    );
-  }
+  Widget _buildTranslationOutputCard(bool isDark) => TranslationOutputCard(
+        isDark: isDark,
+        controller: _outputController,
+        speech: _speech,
+        confidence: _confidence,
+        languageName: _languageName(_selectedLanguage),
+        isSaved: _isSaved,
+        pickMode: widget.pickMode,
+        onChanged: () => setState(() => _isSaved = false),
+        onCopy: () {
+          Clipboard.setData(ClipboardData(text: _translatedText));
+          CustomErrorUI.showSnackBar(context, 'Copied!', isError: false);
+        },
+        onClear: () => setState(() { _translatedText = ''; _isSaved = false; }),
+        onSave: _saveToHistory,
+        onSendToChat: () => Navigator.pop(context, _translatedText.trim()),
+        onMakeSentence: _makeSentence,
+        onUndoSentence: _beforeSentence == null ? null : _undoSentence,
+        sentenceBusy: _sentenceBusy,
+        onWhatsApp: () {
+          final text = _translatedText.trim();
+          if (text.isEmpty) {
+            CustomErrorUI.showSnackBar(context, 'Nothing to send yet — sign or type some text first');
+            return;
+          }
+          showWhatsAppSendSheet(context, text);
+        },
+        onSendToContact: widget.pickMode
+            ? null
+            : () {
+                final text = _translatedText.trim();
+                if (text.isEmpty) {
+                  CustomErrorUI.showSnackBar(context, 'Nothing to send yet — sign or type some text first');
+                  return;
+                }
+                SelectRecipientScreen.open(context, text);
+              },
+      );
 }

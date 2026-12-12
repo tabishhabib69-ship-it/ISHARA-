@@ -2,8 +2,10 @@ package com.example.signora
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.Intent
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
@@ -29,6 +31,11 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
 
     private val CHANNEL = "com.example.signora/hand_landmark"
+    // Text shared INTO the app (e.g. WhatsApp -> Share -> Signora).
+    private val SHARE_CHANNEL = "com.example.signora/share"
+    private val LOW_LIGHT_LUMA = 60
+    private var shareChannel: MethodChannel? = null
+    private var pendingSharedText: String? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     // CRITICAL: MediaPipe graphs are thread-affine. ALL HandLandmarker work
@@ -37,6 +44,9 @@ class MainActivity : FlutterActivity() {
     private val mpExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     @Volatile private var handLandmarker: HandLandmarker? = null
+    // Mean luma (0..255) of the latest live frame, sampled from the Y plane.
+    // Kept so Dart can ask for it when no hand is found (that call returns null).
+    @Volatile private var lastBrightness: Int = -1
     @Volatile private var handLandmarkerInitError: String? = null
     private var aslInterpreter: Interpreter? = null
     private var pslInterpreter: Interpreter? = null
@@ -50,8 +60,64 @@ class MainActivity : FlutterActivity() {
     private var lastConvertStartNs = 0L
     private var lastFrameTsMs = 0L
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        pendingSharedText = sharedTextFrom(intent)
+    }
+
+    // singleTop: a share while the app is already open arrives here.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val text = sharedTextFrom(intent)
+        android.util.Log.d("SignoraShare", "onNewIntent action=${intent.action} type=${intent.type} text=$text channel=${shareChannel != null}")
+        if (text == null) return
+        val ch = shareChannel
+        if (ch != null) ch.invokeMethod("onText", text) else pendingSharedText = text
+    }
+
+    private fun sharedTextFrom(i: Intent?): String? {
+        if (i == null) return null
+        // "Select text" menu of other apps.
+        if (i.action == Intent.ACTION_PROCESS_TEXT) {
+            return i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.takeIf { it.isNotBlank() }
+        }
+        if (i.action != Intent.ACTION_SEND) return null
+        if (i.type?.startsWith("text/") != true) return null
+        return i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL).also { ch ->
+            ch.setMethodCallHandler { call, result ->
+                if (call.method == "getInitialText") {
+                    result.success(pendingSharedText)
+                    pendingSharedText = null // hand it over only once
+                } else if (call.method == "shareToApp") {
+                    val pkg = call.argument<String>("package")
+                    val text = call.argument<String>("text") ?: ""
+                    try {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                            if (pkg != null) setPackage(pkg)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        // No package given: let the user pick any app.
+                        startActivity(
+                            if (pkg == null) Intent.createChooser(send, null)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            else send
+                        )
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false) // app not installed
+                    }
+                } else result.notImplemented()
+            }
+        }
 
         // Pre-load everything at startup ON THE MEDIAPIPE THREAD
         mpExecutor.execute { initAll() }
@@ -101,6 +167,10 @@ class MainActivity : FlutterActivity() {
                                 mainHandler.post { result.error("DETECTION_ERROR", full, null) }
                             }
                         }
+                    }
+                    "frameQuality" -> {
+                        // Tiny call (no image data): brightness of the latest frame.
+                        result.success(JSONObject().put("brightness", lastBrightness).toString())
                     }
                     "runInference" -> {
                         val lang = call.argument<String>("lang") ?: "asl"
@@ -266,7 +336,13 @@ class MainActivity : FlutterActivity() {
             }
         android.util.Log.d("SignoraDbg", "[$lang] top3: $top3")
 
-        if (topConf < 0.70f) {
+        // Reject when the top two classes are close: the model is torn between
+        // two similar signs (typical while the hand moves between letters).
+        var secondConf = 0f
+        for (i in probs.indices) { if (i != topIdx && probs[i] > secondConf) secondConf = probs[i] }
+        val minMargin = if (lang == "psl") 0.35f else 0.25f
+
+        if (topConf < 0.70f || (topConf - secondConf) < minMargin) {
             return JSONObject().put("label", "uncertain").put("confidence", topConf.toDouble()).put("urduChar", JSONObject.NULL).toString()
         }
 
@@ -355,6 +431,7 @@ class MainActivity : FlutterActivity() {
             }
         } catch (e: Throwable) { 90f }
 
+        lastBrightness = -1
         android.util.Log.d("SignoraDbg", "photo exifRaw=$exifRaw")
         return detectFromBitmap(bitmap, rotation)
     }
@@ -370,6 +447,7 @@ class MainActivity : FlutterActivity() {
     ): String? {
         ensureHandLandmarkerInitialized()
         lastConvertStartNs = System.nanoTime()
+        lastBrightness = sampleBrightness(y, width, height, yRowStride)
         // YUV_420_888 → ARGB directly, subsampled so the long side is ~640 px.
         // (The old NV21 → JPEG → decode round trip cost most of the frame time;
         // word signs need a steady stream of frames.)
@@ -397,6 +475,64 @@ class MainActivity : FlutterActivity() {
         }
         val bitmap = Bitmap.createBitmap(argb, ow, oh, Bitmap.Config.ARGB_8888)
         return detectFromBitmap(bitmap, rotation.toFloat())
+    }
+
+    /**
+     * Real lighting check: mean luma of the Y plane on a sparse ~24x24 grid
+     * (~600 reads — negligible next to the YUV->ARGB pass). 0 = black, 255 = white.
+     */
+    private fun sampleBrightness(y: ByteArray, width: Int, height: Int, rowStride: Int): Int {
+        val stepX = maxOf(1, width / 24)
+        val stepY = maxOf(1, height / 24)
+        var sum = 0L
+        var n = 0
+        var yy = 0
+        while (yy < height) {
+            val base = yy * rowStride
+            var xx = 0
+            while (xx < width) {
+                val i = base + xx
+                if (i < y.size) { sum += (y[i].toInt() and 0xFF); n++ }
+                xx += stepX
+            }
+            yy += stepY
+        }
+        return if (n == 0) -1 else (sum / n).toInt()
+    }
+
+    /**
+     * Camera-condition checks from MediaPipe's 21 landmarks of the first hand
+     * (raw normalised image coords). Issues: "outside" (palm/wrist leaves the
+     * frame), "fingers" (a fingertip is cut off or has low visibility),
+     * "far" (hand spans too little of the frame), "dark" (low frame brightness).
+     */
+    private fun buildGuidance(
+        hand: List<com.google.mediapipe.tasks.components.containers.NormalizedLandmark>,
+        imgW: Double, imgH: Double,
+    ): JSONObject {
+        val margin = 0.01f
+        fun out(i: Int): Boolean {
+            val l = hand[i]
+            return l.x() < margin || l.x() > 1f - margin || l.y() < margin || l.y() > 1f - margin
+        }
+        val palmOut = intArrayOf(0, 5, 9, 13, 17).any { out(it) }
+        val tipsOut = intArrayOf(4, 8, 12, 16, 20).any { out(it) }
+        // Present only when the model reports it; treated as visible otherwise.
+        val lowVis = hand.count { it.visibility().orElse(1f) < 0.5f }
+        var minX = 1f; var maxX = 0f; var minY = 1f; var maxY = 0f
+        for (l in hand) {
+            minX = minOf(minX, l.x()); maxX = maxOf(maxX, l.x())
+            minY = minOf(minY, l.y()); maxY = maxOf(maxY, l.y())
+        }
+        // Hand span relative to the shorter frame side: scale-free distance proxy.
+        val span = maxOf((maxX - minX) * imgW, (maxY - minY) * imgH) / minOf(imgW, imgH)
+        val issues = JSONArray()
+        if (palmOut) issues.put("outside")
+        else if (tipsOut || lowVis >= 3) issues.put("fingers")
+        if (span < 0.22) issues.put("far")
+        val b = lastBrightness
+        if (b in 0 until LOW_LIGHT_LUMA) issues.put("dark")
+        return JSONObject().put("issues", issues).put("span", span).put("brightness", b)
     }
 
     /** Shared tail: scale, rotate upright, run MediaPipe, return landmark JSON. */
@@ -495,7 +631,9 @@ class MainActivity : FlutterActivity() {
             hands.put(JSONObject().put("side", side).put("points", pts))
         }
         return JSONObject().put("landmarks", jsonArray).put("hands", hands)
-            .put("w", imgW).put("h", imgH).toString()
+            .put("w", imgW).put("h", imgH)
+            .put("guidance", buildGuidance(detection.landmarks()[0], imgW, imgH))
+            .toString()
     }
 
     override fun onDestroy() {

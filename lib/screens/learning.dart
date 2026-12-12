@@ -3,6 +3,8 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass.dart';
+import '../services/tflite_service.dart';
+import 'learning_path_screen.dart';
 import 'sign_detail_screen.dart';
 import 'word_signs_tab.dart';
 
@@ -88,6 +90,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
     List<String> items,
     int index,
     String? Function(String) imagePathFn,
+    SignLanguage language,
   ) async {
     final entries = [
       for (final label in items) SignEntry(label, imagePathFn(label)),
@@ -99,6 +102,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
           signs: entries,
           initialIndex: index,
           learnedSigns: _learnedSigns,
+          language: language,
         ),
       ),
     );
@@ -152,7 +156,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                   color: glassFill(isDark),
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: isDark ? Colors.white12 : const Color(0xFFDDE9EB),
+                    color: isDark ? Colors.white12 : const Color(0xFF293044),
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -200,14 +204,62 @@ class _SignLanguagePageState extends State<SignLanguagePage>
           ],
         ),
       ),
-      body: TabBarView(
+      body: Column(children: [
+        _buildPathEntry(isDark),
+        Expanded(child: _tabs(isDark)),
+      ]),
+    );
+  }
+
+  Widget _buildPathEntry(bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+      child: Semantics(
+        button: true,
+        label: 'Open My Learning Path',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => LearningPathScreen(startPsl: !_isASL)),
+            );
+            _loadProgress(); // learned set may have changed over there
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: AppColors.heroGradient,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Row(children: [
+              Icon(Icons.route_rounded, color: Colors.white),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text('My Learning Path',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'Poppins',
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13)),
+              ),
+              Icon(Icons.chevron_right_rounded, color: Colors.white),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tabs(bool isDark) {
+    return TabBarView(
         controller: _tabController,
         children: [
           _buildAlphabetsTab(isDark),
           _buildNumbersTab(isDark),
           WordSignsTab(isPsl: !_isASL, isDark: isDark),
         ],
-      ),
     );
   }
 
@@ -227,6 +279,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
             isDark: isDark,
             items: letters,
             imagePathFn: (l) => _imagePath(l, isPSL: isPSL),
+            language: isPSL ? SignLanguage.psl : SignLanguage.asl,
           ),
           _buildFeaturedSigns(isDark),
           const SizedBox(height: 120),
@@ -248,6 +301,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
             isDark: isDark,
             items: _numbers,
             imagePathFn: (n) => _imagePath(n, isNumber: true),
+            language: SignLanguage.numbers,
           ),
           const SizedBox(height: 120),
         ],
@@ -301,7 +355,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                   child: LinearProgressIndicator(
                     value: progress,
                     backgroundColor:
-                        isDark ? const Color(0xFF121A1C) : AppColors.background,
+                        isDark ? const Color(0xFF10172A) : AppColors.background,
                     valueColor:
                         const AlwaysStoppedAnimation<Color>(AppColors.primary),
                     minHeight: 6,
@@ -319,11 +373,12 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                 height: 64,
                 child: CircularProgressIndicator(
                   value: progress,
-                  backgroundColor:
-                      isDark ? const Color(0xFF121A1C) : AppColors.background,
+                  backgroundColor: AppColors.primary
+                      .withValues(alpha: isDark ? 0.25 : 0.15),
                   valueColor:
                       const AlwaysStoppedAnimation<Color>(AppColors.primary),
                   strokeWidth: 6,
+                  strokeCap: StrokeCap.round,
                 ),
               ),
               Text(
@@ -394,6 +449,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
     required bool isDark,
     required List<String> items,
     required String? Function(String) imagePathFn,
+    required SignLanguage language,
   }) {
     return GridView.builder(
       physics: const NeverScrollableScrollPhysics(),
@@ -415,7 +471,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
           imagePath: imgPath,
           isLearned: isLearned,
           isDark: isDark,
-          onTap: () => _openDetail(items, index, imagePathFn),
+          onTap: () => _openDetail(items, index, imagePathFn, language),
         );
       },
     );
@@ -465,8 +521,8 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                       child: Container(
                         width: double.infinity,
                         color: isDark
-                            ? const Color(0xFF121A1C)
-                            : const Color(0xFFFAFDFD),
+                            ? const Color(0xFF10172A)
+                            : const Color(0xFF141B2E),
                         padding: const EdgeInsets.all(7),
                         child: imagePath != null
                             ? Image.asset(
@@ -495,8 +551,8 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                         color: isLearned
                             ? Colors.green.withValues(alpha: isDark ? 0.20 : 0.10)
                             : (isDark
-                                ? const Color(0xFF1C2629)
-                                : const Color(0xFFE6F0F1)),
+                                ? const Color(0xFF293044)
+                                : const Color(0xFF293044)),
                       ),
                       child: Text(
                         label,
@@ -506,7 +562,9 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                           fontSize: 14,
                           color: isLearned
                               ? Colors.green.shade600
-                              : (isDark ? Colors.white : AppColors.darkBlue),
+                              // The strip is dark in both themes, so the
+                              // label must always be light.
+                              : Colors.white,
                           fontFamily: 'Poppins',
                         ),
                       ),
@@ -693,7 +751,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF121A1C) : AppColors.background,
+                          color: isDark ? const Color(0xFF10172A) : AppColors.background,
                           borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
                         ),
                         child: Text(
@@ -762,7 +820,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        backgroundColor: isDark ? const Color(0xFF1C2629) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF293044) : Colors.white,
         contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
         content: Column(
           mainAxisSize: MainAxisSize.min,

@@ -42,7 +42,7 @@ class _RateAppScreenState extends State<RateAppScreen> {
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1C2629) : Colors.white,
+          backgroundColor: isDark ? const Color(0xFF293044) : Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -109,7 +109,7 @@ class _RateAppScreenState extends State<RateAppScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF121A1C) : const Color(0xFFF3F9FA);
+    final bg = isDark ? const Color(0xFF10172A) : const Color(0xFF10172A);
     final titleColor = isDark ? Colors.white : AppColors.darkBlue;
 
     return Scaffold(
@@ -124,7 +124,7 @@ class _RateAppScreenState extends State<RateAppScreen> {
             onTap: () => Navigator.pop(context),
             child: Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1C2629) : Colors.white,
+                color: isDark ? const Color(0xFF293044) : Colors.white,
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
@@ -156,7 +156,7 @@ class _RateAppScreenState extends State<RateAppScreen> {
                 height: 80,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
+                    colors: [Color(0xFF7567F8), Color(0xFF5646D8)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -235,7 +235,7 @@ class _RateAppScreenState extends State<RateAppScreen> {
                 child: Ink(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
+                      colors: [Color(0xFF7567F8), Color(0xFF5646D8)],
                     ),
                     borderRadius: BorderRadius.circular(16),
                   ),

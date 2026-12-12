@@ -10,6 +10,241 @@ service cloud.firestore {
       match /history/{docId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
+
+      // Their Learning Path progress (practice attempts, daily log)
+      match /learning/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // ═══════════════ Conversation & Messaging module ═══════════════
+
+    // A registered (non-guest) account.
+    function isMember() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+    function me() { return request.auth.uid; }
+    function doc(coll, id) { return /databases/$(database)/documents/$(coll)/$(id); }
+    function msgDoc(convId, id) {
+      return /databases/$(database)/documents/conversations/$(convId)/messages/$(id);
+    }
+    function pairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function blockedEitherWay(a, b) {
+      return exists(doc('blocks', a + '_' + b))
+          || exists(doc('blocks', b + '_' + a));
+    }
+    function connected(a, b) {
+      let ref = doc('connections', pairId(a, b));
+      return exists(ref) && get(ref).data.status == 'accepted';
+    }
+    function canMessage(a, b) { return connected(a, b) && !blockedEitherWay(a, b); }
+    function hasProfile(uid) { return exists(doc('profiles', uid)); }
+    function isNow(v) { return v == request.time; }
+
+    // Public profile (discoverable). Presence fields live here too.
+    match /profiles/{uid} {
+      allow read: if isMember();
+      allow create: if isMember() && me() == uid && validProfile()
+        && request.resource.data.keys().hasAll(['createdAt'])
+        && isNow(request.resource.data.createdAt)
+        // the username must be reserved for me in the same write
+        && getAfter(doc('usernames', request.resource.data.usernameLower)).data.uid == uid;
+      allow update: if isMember() && me() == uid && validProfile()
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (request.resource.data.usernameLower == resource.data.usernameLower
+            || getAfter(doc('usernames', request.resource.data.usernameLower)).data.uid == uid);
+      allow delete: if request.auth != null && me() == uid;
+
+      function validProfile() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid', 'name', 'nameLower', 'username', 'usernameLower',
+                                 'bio', 'photoUrl', 'online', 'lastSeen', 'createdAt'])
+          && d.uid == uid
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 50
+          && d.nameLower == d.name.lower()
+          && d.usernameLower is string && d.usernameLower.matches('^[a-z0-9_.]{3,20}$')
+          && d.username == d.usernameLower
+          && d.bio is string && d.bio.size() <= 160
+          && d.photoUrl is string && d.photoUrl.size() <= 2048
+          && d.online is bool
+          && isNow(d.lastSeen);
+      }
+    }
+
+    // Username reservations: one owner per name.
+    match /usernames/{name} {
+      allow read: if isMember();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me()
+        && name.matches('^[a-z0-9_.]{3,20}$')
+        && getAfter(doc('profiles', me())).data.usernameLower == name;
+      allow delete: if request.auth != null && resource.data.uid == me()
+        // released only when my profile no longer uses it (rename or account deletion)
+        && (!existsAfter(doc('profiles', me()))
+            || getAfter(doc('profiles', me())).data.usernameLower != name);
+    }
+
+    // One-way follows. Id = followerId_followeeId (no duplicates).
+    match /follows/{id} {
+      allow read: if isMember();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['followerId', 'followeeId', 'createdAt'])
+        && request.resource.data.followerId == me()
+        && request.resource.data.followeeId != me()
+        && id == me() + '_' + request.resource.data.followeeId
+        && isNow(request.resource.data.createdAt)
+        && hasProfile(request.resource.data.followeeId)
+        && !blockedEitherWay(me(), request.resource.data.followeeId);
+      // unfollow (follower) or remove a follower (followee)
+      allow delete: if request.auth != null && (resource == null
+        || resource.data.followerId == me() || resource.data.followeeId == me());
+    }
+
+    // Connections. Id = sorted pair, so one per pair of users.
+    match /connections/{id} {
+      allow read: if request.auth != null
+        && (resource == null || me() in resource.data.users);
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['users', 'requesterId', 'recipientId',
+                                                 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.requesterId == me()
+        && request.resource.data.recipientId != me()
+        && request.resource.data.recipientId is string
+        && request.resource.data.users.size() == 2
+        && request.resource.data.users.hasAll([me(), request.resource.data.recipientId])
+        && request.resource.data.status == 'pending'
+        && id == pairId(me(), request.resource.data.recipientId)
+        && isNow(request.resource.data.createdAt)
+        && isNow(request.resource.data.updatedAt)
+        && hasProfile(request.resource.data.recipientId)
+        && !blockedEitherWay(me(), request.resource.data.recipientId);
+      // only the recipient can accept a pending request
+      allow update: if isMember()
+        && resource.data.status == 'pending'
+        && resource.data.recipientId == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status == 'accepted'
+        && isNow(request.resource.data.updatedAt)
+        && !blockedEitherWay(resource.data.requesterId, resource.data.recipientId);
+      // cancel / reject / remove — either side
+      allow delete: if request.auth != null
+        && (resource == null || me() in resource.data.users);
+    }
+
+    // Blocks. Id = blockerId_blockedId.
+    match /blocks/{id} {
+      allow read: if request.auth != null
+        && (resource == null || resource.data.blockerId == me() || resource.data.blockedId == me());
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['blockerId', 'blockedId', 'createdAt'])
+        && request.resource.data.blockerId == me()
+        && request.resource.data.blockedId != me()
+        && request.resource.data.blockedId is string
+        && id == me() + '_' + request.resource.data.blockedId
+        && isNow(request.resource.data.createdAt);
+      allow delete: if request.auth != null && resource.data.blockerId == me();
+    }
+
+    // One-to-one conversations. Id = sorted pair.
+    match /conversations/{convId} {
+      function other(parts) { return parts[0] == me() ? parts[1] : parts[0]; }
+
+      allow read: if request.auth != null
+        && (resource == null || me() in resource.data.participants);
+
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['participants', 'createdAt', 'updatedAt',
+            'lastMessage', 'unread', 'typing', 'readAt', 'deliveredAt', 'clearedAt'])
+        && request.resource.data.participants.size() == 2
+        && me() in request.resource.data.participants
+        && other(request.resource.data.participants) != me()
+        && convId == pairId(request.resource.data.participants[0], request.resource.data.participants[1])
+        && request.resource.data.lastMessage == null
+        && request.resource.data.unread.size() == 2
+        && request.resource.data.unread.keys().hasAll(request.resource.data.participants)
+        && request.resource.data.unread[request.resource.data.participants[0]] == 0
+        && request.resource.data.unread[request.resource.data.participants[1]] == 0
+        && request.resource.data.typing == {}
+        && request.resource.data.readAt == {}
+        && request.resource.data.deliveredAt == {}
+        && request.resource.data.clearedAt == {}
+        && isNow(request.resource.data.createdAt)
+        && canMessage(me(), other(request.resource.data.participants));
+
+      allow update: if isMember()
+        && me() in resource.data.participants
+        && convUpdateOk(resource.data, request.resource.data, other(resource.data.participants));
+
+      function convUpdateOk(before, after, o) {
+        let changed = after.diff(before).affectedKeys();
+        return changed.hasOnly(['lastMessage', 'updatedAt', 'unread', 'typing',
+                                'readAt', 'deliveredAt', 'clearedAt'])
+          && after.participants == before.participants
+          // per-user state: I may only change my own entries…
+          && after.typing.diff(before.typing).affectedKeys().hasOnly([me()])
+          && after.readAt.diff(before.readAt).affectedKeys().hasOnly([me()])
+          && after.deliveredAt.diff(before.deliveredAt).affectedKeys().hasOnly([me()])
+          && after.clearedAt.diff(before.clearedAt).affectedKeys().hasOnly([me()])
+          && after.unread.keys().hasOnly(before.participants)
+          // …except bumping the other person's unread count by one when I send
+          && (after.unread.get(me(), 0) == before.unread.get(me(), 0) || after.unread.get(me(), 0) == 0)
+          && (after.unread.get(o, 0) == before.unread.get(o, 0)
+              || (after.unread.get(o, 0) == before.unread.get(o, 0) + 1 && canMessage(me(), o)))
+          && (!changed.hasAny(['lastMessage']) || lastMessageOk(before, after, o));
+      }
+
+      function lastMessageOk(before, after, o) {
+        let lm = after.lastMessage;
+        return lm.senderId == me()
+          && (
+            // a new message I just sent (must exist in the same batch)
+            (lm.deleted == false && canMessage(me(), o)
+              && existsAfter(msgDoc(convId, lm.messageId))
+              && getAfter(msgDoc(convId, lm.messageId)).data.senderId == me())
+            // or marking my own last message as deleted
+            || (before.lastMessage != null && before.lastMessage.senderId == me()
+                && lm.diff(before.lastMessage).affectedKeys().hasOnly(['text', 'deleted'])
+                && lm.deleted == true && lm.text == '')
+          );
+      }
+
+      match /messages/{msgId} {
+        function conv() { return get(doc('conversations', convId)).data; }
+        function isParticipant() { return me() in conv().participants; }
+
+        allow read: if request.auth != null && isParticipant();
+
+        allow create: if isMember() && isParticipant()
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt', 'source',
+                                                   'replyTo', 'deleted', 'deletedFor'])
+          && request.resource.data.senderId == me()
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000
+          && request.resource.data.source in ['text', 'gesture']
+          && request.resource.data.deleted == false
+          && request.resource.data.deletedFor == []
+          && (request.resource.data.replyTo == null || request.resource.data.replyTo is map)
+          && isNow(request.resource.data.createdAt)
+          && canMessage(me(), other(conv().participants));
+
+        allow update: if isMember() && isParticipant() && (
+          // unsend my own message for everyone
+          (resource.data.senderId == me()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'text', 'replyTo'])
+            && request.resource.data.deleted == true
+            && request.resource.data.text == ''
+            && request.resource.data.replyTo == null)
+          // or hide it just for me
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedFor'])
+            && request.resource.data.deletedFor.toSet()
+                 == resource.data.deletedFor.toSet().union([me()].toSet()))
+        );
+
+        allow delete: if false;
+      }
     }
 
     // Everything else is locked by default

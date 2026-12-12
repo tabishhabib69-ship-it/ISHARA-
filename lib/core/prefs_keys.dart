@@ -16,6 +16,9 @@ class PrefsKeys {
   static const streakReminders = 'signora_streak_reminders';
   static const productUpdates = 'signora_product_updates';
 
+  // Emergency Mode
+  static const emergencyFavorites = 'signora_emergency_favorites';
+
   // Profile
   static const localPhotoPath = 'signora_local_photo_path';
 }

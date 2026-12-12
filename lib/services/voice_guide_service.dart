@@ -82,7 +82,7 @@ class VoiceGuideService {
           'on an item to delete it.',
       'Learn screen. Browse sign language alphabets and numbers. Tap any '
           'sign card to see it full screen.',
-      'Profile screen. Manage your account, dark mode, voice guidance, '
+      'Profile screen. Manage your account, voice guidance, '
           'notifications, and support options.',
     ];
     if (index >= 0 && index < descriptions.length) {

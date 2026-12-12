@@ -6,12 +6,12 @@ import '../theme/app_colors.dart';
 
 /// Translucent "glass" fill for cards sitting on the [WarmBackdrop].
 Color glassFill(bool isDark) => isDark
-    ? const Color(0xFF24313A).withValues(alpha: 0.62)
+    ? const Color(0xFF293044).withValues(alpha: 0.62)
     : Colors.white.withValues(alpha: 0.66);
 
 /// Bright rim that sells the glass edge.
 Color glassRim(bool isDark) =>
-    Colors.white.withValues(alpha: isDark ? 0.10 : 0.85);
+    const Color(0xFFF4F5FF).withValues(alpha: isDark ? 0.15 : 0.85);
 
 /// Frosted-glass panel: blurred backdrop, translucent fill, bright rim.
 class GlassCard extends StatelessWidget {
@@ -99,7 +99,7 @@ class _SoftButtonState extends State<SoftButton> {
         : Colors.white.withValues(alpha: 0.95);
     final dark = isDark
         ? Colors.black.withValues(alpha: 0.55)
-        : const Color(0xFFA9C4C8).withValues(alpha: 0.45);
+        : const Color(0xFF0B1020).withValues(alpha: 0.45);
 
     return GestureDetector(
       onTapDown:
@@ -154,7 +154,7 @@ class WarmBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final k = isDark ? 0.55 : 1.0;
+    final k = 1.0;
     return Stack(
       children: [
         Positioned.fill(
@@ -164,8 +164,8 @@ class WarmBackdrop extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: isDark
-                    ? const [Color(0xFF172023), Color(0xFF11181A)]
-                    : const [Color(0xFFEEF8F8), Color(0xFFF4FAFB)],
+                    ? const [Color(0xFF141B2E), Color(0xFF10172A)]
+                    : const [Color(0xFFF1EEFF), Color(0xFFE4E0FA)],
               ),
             ),
           ),
@@ -175,21 +175,21 @@ class WarmBackdrop extends StatelessWidget {
           top: -90,
           right: -70,
           child:
-              _blob(const Color(0xFF8ED9E0).withValues(alpha: 0.55 * k), 280),
+              _blob(const Color(0xFF7567F8).withValues(alpha: 0.20 * k), 280),
         ),
         // Mint glow, middle left.
         Positioned(
           top: 280,
           left: -110,
           child:
-              _blob(const Color(0xFF9FE3D2).withValues(alpha: 0.55 * k), 300),
+              _blob(const Color(0xFF75DCEB).withValues(alpha: 0.10 * k), 300),
         ),
         // Honey glow, bottom right.
         Positioned(
           bottom: -60,
           right: -80,
           child:
-              _blob(const Color(0xFFB8E2F2).withValues(alpha: 0.50 * k), 260),
+              _blob(const Color(0xFF5646D8).withValues(alpha: 0.18 * k), 260),
         ),
         Positioned.fill(child: child),
       ],

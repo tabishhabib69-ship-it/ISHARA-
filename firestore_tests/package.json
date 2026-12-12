@@ -1,0 +1,12 @@
+{
+  "name": "ishara-firestore-rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "npx -y firebase-tools@13.35.1 emulators:exec --project demo-ishara --only firestore \"node --test messaging.rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.10.0"
+  }
+}

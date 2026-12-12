@@ -7,6 +7,7 @@ import '../theme/app_colors.dart';
 import '../core/prefs_keys.dart';
 import '../widgets/settings_widgets.dart';
 import '../widgets/custom_error_ui.dart';
+import '../messaging/social_repository.dart';
 import 'loginpage.dart';
 
 class PrivacySecurityScreen extends StatefulWidget {
@@ -409,6 +410,10 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
     if (confirm != true) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    // Remove the public messaging profile, follows and connections first.
+    try {
+      await SocialRepository.instance.deleteMyFootprint();
+    } catch (_) {}
     try {
       await FirebaseFirestore.instance
           .collection('users')

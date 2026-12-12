@@ -28,8 +28,8 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF121A1C) : AppColors.background;
-    final cardBg = isDark ? const Color(0xFF1C2629) : Colors.white;
+    final bg = isDark ? const Color(0xFF10172A) : AppColors.background;
+    final cardBg = isDark ? const Color(0xFF293044) : Colors.white;
     final textColor = isDark ? Colors.white : AppColors.darkBlue;
     final subColor = isDark ? Colors.white60 : AppColors.textLight;
 
@@ -192,7 +192,7 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [AppColors.midnight, AppColors.darkBlue],
+                colors: [AppColors.button, AppColors.primary],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -248,7 +248,7 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
                         padding: const EdgeInsets.all(3),
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: LinearGradient(colors: [Color(0xFF3DB5A6), Color(0xFF23867A)]),
+                          gradient: LinearGradient(colors: [Color(0xFF7567F8), Color(0xFF5646D8)]),
                         ),
                         child: CircleAvatar(
                           radius: 26,
@@ -263,7 +263,7 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
                         child: Container(
                           width: 14,
                           height: 14,
-                          decoration: BoxDecoration(color: Colors.green, shape: BoxShape.circle, border: Border.all(color: isDark ? const Color(0xFF1C2629) : Colors.white, width: 2)),
+                          decoration: BoxDecoration(color: Colors.green, shape: BoxShape.circle, border: Border.all(color: isDark ? const Color(0xFF293044) : Colors.white, width: 2)),
                         ),
                       ),
                     ],
@@ -372,7 +372,7 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
                 context: context,
                 builder: (_) => AlertDialog(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  backgroundColor: Colors.white,
+                  backgroundColor: const Color(0xFF293044),
                   title: const Row(
                     children: [
                       Icon(Icons.logout_rounded, color: Colors.red, size: 22),
@@ -380,14 +380,14 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
                       Text("Sign Out", style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, color: Colors.red, fontSize: 17)),
                     ],
                   ),
-                  content: const Text(
+                  content: Text(
                     "Are you sure you want to sign out of your account?",
                     style: TextStyle(fontFamily: 'Poppins', fontSize: 13, color: AppColors.textLight),
                   ),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text("Cancel", style: TextStyle(fontFamily: 'Poppins', color: AppColors.textLight, fontWeight: FontWeight.w600)),
+                      child: Text("Cancel", style: TextStyle(fontFamily: 'Poppins', color: AppColors.textLight, fontWeight: FontWeight.w600)),
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(

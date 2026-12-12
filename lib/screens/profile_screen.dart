@@ -10,7 +10,7 @@ import '../core/repositories/auth_repository_impl.dart';
 import '../widgets/settings_widgets.dart';
 import '../widgets/custom_error_ui.dart';
 import '../services/voice_guide_service.dart';
-import '../main.dart';
+import '../theme/theme_controller.dart';
 import 'loginpage.dart';
 import 'edit_profile_screen.dart';
 import 'privacy_security_screen.dart';
@@ -26,14 +26,12 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  bool _isDarkMode = false;
   bool _saveHistory = true;
   String? _localPhotoPath;
 
   @override
   void initState() {
     super.initState();
-    _isDarkMode = themeModeNotifier.value == ThemeMode.dark;
     _loadState();
   }
 
@@ -45,13 +43,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _saveHistory = prefs.getBool(PrefsKeys.saveHistory) ?? true;
       if (path != null && File(path).existsSync()) _localPhotoPath = path;
     });
-  }
-
-  Future<void> _toggleDarkMode(bool val) async {
-    setState(() => _isDarkMode = val);
-    themeModeNotifier.value = val ? ThemeMode.dark : ThemeMode.light;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(PrefsKeys.darkMode, val);
   }
 
   Future<void> _setBool(String key, bool val) async {
@@ -111,12 +102,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _setBool(PrefsKeys.saveHistory, v);
                   },
                 ),
-                SettingsSwitchTile(
-                  icon: Icons.dark_mode_outlined,
-                  iconColor: AppColors.primary,
-                  title: 'Dark Mode',
-                  value: _isDarkMode,
-                  onChanged: _toggleDarkMode,
+                ValueListenableBuilder<ThemeMode>(
+                  valueListenable: themeModeNotifier,
+                  builder: (_, mode, __) => SettingsSwitchTile(
+                    icon: Icons.dark_mode_outlined,
+                    iconColor: AppColors.primary,
+                    title: 'Dark Mode',
+                    value: mode == ThemeMode.dark,
+                    onChanged: (v) => setThemeMode(v ? ThemeMode.dark : ThemeMode.light),
+                  ),
                 ),
                 // Accessibility: spoken navigation + signs read aloud,
                 // designed for blind and low-vision users.
@@ -270,8 +264,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: isDark
-                                ? [const Color(0xFF1C2629), const Color(0xFF121A1C)]
-                                : [AppColors.primary, const Color(0xFF4FB3C4)],
+                                ? [const Color(0xFF293044), const Color(0xFF10172A)]
+                                : [AppColors.primary, const Color(0xFF75DCEB)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),

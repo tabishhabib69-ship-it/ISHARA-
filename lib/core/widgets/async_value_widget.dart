@@ -88,7 +88,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
               height: 40,
               child: CircularProgressIndicator(
                 strokeWidth: 3,
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2A9D8F)),
+                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF7567F8)),
               ),
             ),
             SizedBox(height: 16),
@@ -97,7 +97,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 14,
-                color: Color(0xFF7D8D93),
+                color: Color(0xFF8E96B3),
               ),
             ),
           ],
@@ -117,12 +117,12 @@ class AsyncValueWidget<T> extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFBA1A1A).withValues(alpha: 0.06),
+                color: const Color(0xFFFF897D).withValues(alpha: 0.06),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.error_outline_rounded,
-                color: Color(0xFFBA1A1A),
+                color: Color(0xFFFF897D),
                 size: 36,
               ),
             ),
@@ -133,7 +133,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
                 fontFamily: 'Poppins',
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1F2D33),
+                color: Color(0xFFF4F5FF),
               ),
             ),
             const SizedBox(height: 8),
@@ -145,14 +145,14 @@ class AsyncValueWidget<T> extends StatelessWidget {
               style: const TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 12,
-                color: Color(0xFF7D8D93),
+                color: Color(0xFF8E96B3),
               ),
             ),
             if (onRetry != null) ...[
               const SizedBox(height: 20),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2A9D8F),
+                  backgroundColor: const Color(0xFF7567F8),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -184,7 +184,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
             Icon(
               Icons.inbox_rounded,
               size: 48,
-              color: const Color(0xFF7D8D93).withValues(alpha: 0.4),
+              color: const Color(0xFF8E96B3).withValues(alpha: 0.4),
             ),
             const SizedBox(height: 16),
             const Text(
@@ -193,7 +193,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
                 fontFamily: 'Poppins',
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1F2D33),
+                color: Color(0xFFF4F5FF),
               ),
             ),
             const SizedBox(height: 8),
@@ -202,7 +202,7 @@ class AsyncValueWidget<T> extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 13,
-                color: Color(0xFF7D8D93),
+                color: Color(0xFF8E96B3),
               ),
             ),
           ],

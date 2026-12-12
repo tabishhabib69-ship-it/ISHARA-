@@ -4,11 +4,18 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'services/notification_service.dart';
-import 'services/voice_guide_service.dart';
+import 'package:flutter/services.dart';
+import 'package:Signora/services/incoming_share_service.dart';
+import 'package:Signora/theme/app_colors.dart';
+import 'package:Signora/theme/theme_controller.dart';
+import 'package:Signora/services/notification_service.dart';
+import 'package:Signora/services/voice_guide_service.dart';
+import 'package:Signora/messaging/messaging_hub.dart';
 
-final themeModeNotifier = ValueNotifier<ThemeMode>(ThemeMode.light);
+void _rebuildAll(Element el) {
+  el.markNeedsBuild();
+  el.visitChildren(_rebuildAll);
+}
 
 // Must be a top-level function. FCM auto-displays notifications that carry a
 // notification payload when the app is in the background/terminated.
@@ -17,15 +24,20 @@ Future<void> _fcmBackgroundHandler(RemoteMessage message) async {}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Portrait only: also stops Android's floating rotate button.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   if (!kIsWeb) FirebaseMessaging.onBackgroundMessage(_fcmBackgroundHandler);
-  final prefs = await SharedPreferences.getInstance();
-  final isDark = prefs.getBool('isDarkMode') ?? false;
-  themeModeNotifier.value = isDark ? ThemeMode.dark : ThemeMode.light;
+  // Saved theme choice (dark by default).
+  await loadThemeMode();
   // Real on-device notifications + FCM server push (permission, reminders, inbox).
   NotificationService.instance.onAppStart();
   // Accessibility: load the persisted Voice Guidance preference.
   VoiceGuideService.instance.init();
+  // Text shared into the app from WhatsApp etc.
+  IncomingShareService.instance.init();
+  // Messaging: presence, delivery receipts, unread badges, notifications.
+  MessagingHub.instance.init();
   runApp(const SignoraApp());
 }
 
@@ -37,6 +49,13 @@ class SignoraApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeModeNotifier,
       builder: (context, themeMode, _) {
+        final changed = AppColors.dark != (themeMode == ThemeMode.dark);
+        AppColors.dark = themeMode == ThemeMode.dark;
+        // Colours come from AppColors getters, so repaint every widget.
+        if (changed) {
+          WidgetsBinding.instance.addPostFrameCallback(
+              (_) => WidgetsBinding.instance.rootElement?.visitChildren(_rebuildAll));
+        }
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Ishara',
@@ -45,24 +64,49 @@ class SignoraApp extends StatelessWidget {
             fontFamily: 'Poppins',
             useMaterial3: true,
             brightness: Brightness.light,
-            scaffoldBackgroundColor: const Color(0xFFF3F9FA),
+            scaffoldBackgroundColor: const Color(0xFFF4F2FF),
             colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF2A9D8F),
+              seedColor: const Color(0xFF7567F8),
               brightness: Brightness.light,
             ),
+            cardColor: Colors.white,
+            dividerColor: Colors.black12,
           ),
           darkTheme: ThemeData(
             fontFamily: 'Poppins',
             useMaterial3: true,
             brightness: Brightness.dark,
-            scaffoldBackgroundColor: const Color(0xFF121A1C),
+            scaffoldBackgroundColor: const Color(0xFF10172A),
             colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF2A9D8F),
+              seedColor: const Color(0xFF5646D8),
               brightness: Brightness.dark,
             ),
-            cardColor: const Color(0xFF1C2629),
+            cardColor: const Color(0xFF293044),
             dividerColor: Colors.white12,
           ),
+          // Phones with a big system font size otherwise overflow fixed-height
+          // widgets (bottom nav, cards). Cap the scale so layouts stay intact.
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            final dark = Theme.of(context).brightness == Brightness.dark;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              // Status bar icons must contrast with the page: dark icons on
+              // the light theme, light icons on the dark theme.
+              value: SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                statusBarIconBrightness:
+                    dark ? Brightness.light : Brightness.dark,
+                statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+              ),
+              child: MediaQuery(
+                data: mq.copyWith(
+                  textScaler: mq.textScaler.clamp(
+                      minScaleFactor: 0.85, maxScaleFactor: 1.15),
+                ),
+                child: child ?? const SizedBox.shrink(),
+              ),
+            );
+          },
           home: const SplashScreen(),
         );
       },

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'onboarding_screen.dart';
 import '../theme/app_colors.dart';
@@ -30,7 +29,7 @@ class _SplashScreenState extends State<SplashScreen>
   void initState() {
     super.initState();
     _mainCtrl = AnimationController(
-        duration: const Duration(milliseconds: 1400), vsync: this);
+        duration: const Duration(milliseconds: 900), vsync: this);
     _pulseCtrl = AnimationController(
         duration: const Duration(milliseconds: 1800), vsync: this)
       ..repeat(reverse: true);
@@ -38,7 +37,7 @@ class _SplashScreenState extends State<SplashScreen>
         AnimationController(duration: const Duration(seconds: 8), vsync: this)
           ..repeat();
     _textCtrl = AnimationController(
-        duration: const Duration(milliseconds: 900), vsync: this);
+        duration: const Duration(milliseconds: 650), vsync: this);
 
     _logoScale = CurvedAnimation(
         parent: _mainCtrl,
@@ -55,15 +54,15 @@ class _SplashScreenState extends State<SplashScreen>
         CurvedAnimation(parent: _textCtrl, curve: Curves.easeIn);
 
     _mainCtrl.forward();
-    Future.delayed(const Duration(milliseconds: 650),
+    Future.delayed(const Duration(milliseconds: 300),
         () { if (mounted) _textCtrl.forward(); });
     _handleAppStartup();
   }
 
   Future<void> _handleAppStartup() async {
-    final status = await Permission.camera.status;
-    if (status.isDenied) await Permission.camera.request();
-    await Future.delayed(const Duration(milliseconds: 3400));
+    // Just long enough for the logo animation. The camera permission is asked
+    // on the camera screen itself, so it no longer holds up app start.
+    await Future.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
     final bool isLoggedIn = FirebaseAuth.instance.currentUser != null;
     Navigator.pushReplacement(
@@ -73,7 +72,7 @@ class _SplashScreenState extends State<SplashScreen>
             isLoggedIn ? const AuthWrapper() : const OnboardingScreen(),
         transitionsBuilder: (_, a, __, child) =>
             FadeTransition(opacity: a, child: child),
-        transitionDuration: const Duration(milliseconds: 600),
+        transitionDuration: const Duration(milliseconds: 350),
       ),
     );
   }
@@ -97,7 +96,7 @@ class _SplashScreenState extends State<SplashScreen>
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFFFFFFFF), Color(0xFFE3EEF0), Color(0xFFCDEDEA)],
+                colors: [Color(0xFF1B2140), Color(0xFF10172A), Color(0xFF141B2E)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 stops: [0.0, 0.55, 1.0],
@@ -125,8 +124,8 @@ class _SplashScreenState extends State<SplashScreen>
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      const Color(0xFF4FB3C4).withValues(alpha: 0.25),
-                      const Color(0xFF2A9D8F).withValues(alpha: 0.08),
+                      const Color(0xFF7567F8).withValues(alpha: 0.35),
+                      const Color(0xFF5646D8).withValues(alpha: 0.10),
                       Colors.transparent,
                     ],
                     stops: const [0.0, 0.5, 1.0],
@@ -151,7 +150,7 @@ class _SplashScreenState extends State<SplashScreen>
                     height: 1,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Colors.transparent, const Color(0xFF35AA9B).withValues(alpha: 0.18)],
+                        colors: [Colors.transparent, const Color(0xFF75DCEB).withValues(alpha: 0.18)],
                       ),
                     ),
                   ),
@@ -161,7 +160,7 @@ class _SplashScreenState extends State<SplashScreen>
                     height: 1,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [const Color(0xFF35AA9B).withValues(alpha: 0.18), Colors.transparent],
+                        colors: [const Color(0xFF75DCEB).withValues(alpha: 0.18), Colors.transparent],
                       ),
                     ),
                   ),
@@ -190,7 +189,7 @@ class _SplashScreenState extends State<SplashScreen>
                         borderRadius: BorderRadius.circular(40),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF35AA9B).withValues(alpha: 0.16),
+                            color: const Color(0xFF75DCEB).withValues(alpha: 0.16),
                             blurRadius: 38,
                             spreadRadius: 1,
                           ),
@@ -223,7 +222,7 @@ class _SplashScreenState extends State<SplashScreen>
                       children: [
                         ShaderMask(
                           shaderCallback: (bounds) => const LinearGradient(
-                            colors: [Color(0xFF1F7F73), Color(0xFF35AA9B)],
+                            colors: [Color(0xFFF4F5FF), Color(0xFFB9AEFF)],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                           ).createShader(bounds),
@@ -245,16 +244,16 @@ class _SplashScreenState extends State<SplashScreen>
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
-                                color: const Color(0xFF35AA9B).withValues(alpha: 0.25)),
-                            color: const Color(0xFF35AA9B).withValues(alpha: 0.06),
+                                color: const Color(0xFF75DCEB).withValues(alpha: 0.25)),
+                            color: const Color(0xFF75DCEB).withValues(alpha: 0.06),
                           ),
                           child: Text(
-                            'AI SIGN LANGUAGE TRANSLATION',
+                            'EVERY GESTURE HAS A VOICE',
                             style: TextStyle(
                               fontFamily: 'Poppins',
                               fontSize: 9.5,
                               fontWeight: FontWeight.w500,
-                              color: const Color(0xFF1F7F73).withValues(alpha: 0.7),
+                              color: const Color(0xFFB9AEFF),
                               letterSpacing: 2.8,
                             ),
                           ),
@@ -284,7 +283,7 @@ class _SplashScreenState extends State<SplashScreen>
                     style: TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 11,
-                      color: const Color(0xFF1F7F73).withValues(alpha: 0.5),
+                      color: const Color(0xFFBFC6E0),
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -323,7 +322,7 @@ class _ParticlesPainter extends CustomPainter {
         Offset(p.x * size.width, y * size.height),
         p.size * 3.5,
         Paint()
-          ..color = const Color(0xFF35AA9B).withValues(alpha: opacity)
+          ..color = const Color(0xFF75DCEB).withValues(alpha: opacity)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
       );
     }
@@ -386,7 +385,7 @@ class _PulsingDotsState extends State<_PulsingDots>
               height: 7 + v * 3,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF35AA9B).withValues(alpha: 0.35 + v * 0.45),
+                color: const Color(0xFF75DCEB).withValues(alpha: 0.35 + v * 0.45),
                 boxShadow: v > 0.5
                     ? [
                         BoxShadow(

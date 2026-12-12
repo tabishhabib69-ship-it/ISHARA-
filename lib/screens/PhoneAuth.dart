@@ -195,8 +195,8 @@ class _PhoneAuthPageState extends State<PhoneAuth> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF121A1C) : AppColors.background;
-    final cardBg = isDark ? const Color(0xFF1C2629) : Colors.white;
+    final bg = isDark ? const Color(0xFF10172A) : AppColors.background;
+    final cardBg = isDark ? const Color(0xFF293044) : Colors.white;
     final textColor = isDark ? Colors.white : AppColors.darkBlue;
 
     return Scaffold(
@@ -224,7 +224,7 @@ class _PhoneAuthPageState extends State<PhoneAuth> {
                 height: 64,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
+                    colors: [Color(0xFF7567F8), Color(0xFF5646D8)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -508,7 +508,7 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF1C2629) : Colors.white;
+    final bg = isDark ? const Color(0xFF293044) : Colors.white;
     final textColor = isDark ? Colors.white : AppColors.darkBlue;
 
     return Container(
@@ -552,7 +552,7 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF121A1C) : const Color(0xFFF2F8F9),
+                color: isDark ? const Color(0xFF10172A) : const Color(0xFF141B2E),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: isDark ? Colors.white12 : Colors.grey.shade200,

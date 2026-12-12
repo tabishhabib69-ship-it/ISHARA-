@@ -79,7 +79,7 @@ class CustomErrorUI {
             const SizedBox(width: 10),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Poppins',
                 fontWeight: FontWeight.bold,
                 color: AppColors.textDark,
@@ -138,7 +138,7 @@ class CustomErrorUI {
             Text(
               title ?? 'Oops! Something went wrong',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
@@ -149,7 +149,7 @@ class CustomErrorUI {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 14,
                 color: AppColors.textLight,
@@ -222,7 +222,7 @@ class CustomErrorUI {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 13,
                 color: AppColors.textMedium,

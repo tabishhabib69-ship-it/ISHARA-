@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -6,9 +7,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass.dart';
 import '../core/prefs_keys.dart';
-import '../widgets/custom_error_ui.dart';
+import '../services/translate_language.dart';
+import '../services/tflite_service.dart';
 import 'main_navigation.dart';
 import 'notification_inbox_screen.dart';
+import 'conversation_screen.dart';
+import 'incoming_message_screen.dart';
+import 'emergency_screen.dart';
+import '../messaging/messaging_hub.dart';
+import '../messaging/screens/messaging_entry.dart';
+import '../messaging/widgets/common.dart' show CountBadge;
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -18,7 +26,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
-  bool _isEnglish = true;
   int _learnedCount = 0;
   // Profile name + photo so the greeting reflects what the user set in Edit
   // Profile (reloaded each time the Home tab is re-entered).
@@ -175,6 +182,51 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               _entrance(1, _buildStatsCard(isDark)),
               const SizedBox(height: 22),
               _entrance(2, _buildTranslateHero(isDark)),
+              const SizedBox(height: 16),
+              _entrance(2, _buildQuickAccess(isDark)),
+              const SizedBox(height: 16),
+              _entrance(
+                  2,
+                  _buildModeCard(
+                    isDark,
+                    icon: Icons.emergency_rounded,
+                    title: 'Emergency Mode',
+                    subtitle: 'Ready-made phrases to ask for help. Works offline',
+                    screen: const EmergencyScreen(),
+                    accent: const Color(0xFFFF5A5F),
+                  )),
+              const SizedBox(height: 16),
+              _entrance(
+                  2,
+                  _buildModeCard(
+                    isDark,
+                    icon: Icons.forum_rounded,
+                    title: 'Conversation Mode',
+                    subtitle: 'Chat with hearing people: speech and sign',
+                    screen: const ConversationScreen(),
+                  )),
+              const SizedBox(height: 16),
+              _entrance(
+                  2,
+                  _buildModeCard(
+                    isDark,
+                    icon: Icons.chat_rounded,
+                    title: 'Messages',
+                    subtitle:
+                        'Chat with your Ishara connections: type or sign',
+                    onTap: () => openMessaging(context),
+                    badge: MessagingHub.instance.unreadTotal,
+                  )),
+              const SizedBox(height: 16),
+              _entrance(
+                  2,
+                  _buildModeCard(
+                    isDark,
+                    icon: Icons.mark_chat_unread_rounded,
+                    title: 'Read a Message',
+                    subtitle: 'Copy a WhatsApp message and paste it here to see it in signs',
+                    screen: const IncomingMessageScreen(),
+                  )),
               const SizedBox(height: 22),
               _entrance(3, _buildProgressCard(isDark)),
               const SizedBox(height: 26),
@@ -191,6 +243,147 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ],
           ),
         ),
+    );
+  }
+
+  // ─── Quick access (History / Settings) ────────────────────────────────────
+
+  Widget _buildQuickAccess(bool isDark) {
+    Widget tile(IconData icon, Color tint, String title, String sub, int tab) {
+      return Expanded(
+        child: _Pressable(
+          onTap: () => _switchTab(tab),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF141B2E).withValues(alpha: 0.75),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                  color: const Color(0xFFF4F5FF).withValues(alpha: 0.15)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: tint.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: tint.withValues(alpha: 0.35)),
+                  ),
+                  child: Icon(icon, color: tint, size: 21),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: const TextStyle(
+                              color: Color(0xFFF4F5FF),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              fontFamily: 'Poppins')),
+                      Text(sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Color(0xFFBFC6E0),
+                              fontSize: 11.5,
+                              fontFamily: 'Poppins')),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        tile(Icons.history_rounded, AppColors.secondary, 'History',
+            'Past translations', 2),
+        const SizedBox(width: 12),
+        tile(Icons.tune_rounded, AppColors.lavender, 'Settings',
+            'Preferences', 4),
+      ],
+    );
+  }
+
+  // ─── Conversation mode entry ──────────────────────────────────────────────
+
+  Widget _buildModeCard(bool isDark,
+      {required IconData icon,
+      required String title,
+      required String subtitle,
+      Widget? screen,
+      VoidCallback? onTap,
+      ValueNotifier<int>? badge,
+      Color? accent}) {
+    final titleColor = isDark ? Colors.white : AppColors.darkBlue;
+    return GestureDetector(
+      onTap: onTap ??
+          () => Navigator.push(
+              context, MaterialPageRoute(builder: (_) => screen!)),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: glassFill(isDark),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+              color: accent?.withValues(alpha: 0.7) ?? glassRim(isDark),
+              width: accent == null ? 1.2 : 1.6),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                  gradient: accent == null ? AppColors.heroGradient : null,
+                  color: accent,
+                  shape: BoxShape.circle),
+              child: Icon(icon, color: Colors.white),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'Poppins',
+                          color: titleColor)),
+                  const SizedBox(height: 2),
+                  Text(subtitle,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontFamily: 'Poppins',
+                          color: isDark
+                              ? Colors.white60
+                              : AppColors.textMedium)),
+                ],
+              ),
+            ),
+            if (badge != null)
+              ValueListenableBuilder<int>(
+                valueListenable: badge,
+                builder: (_, n, __) => n > 0
+                    ? Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: CountBadge(count: n),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            Icon(Icons.arrow_forward_ios_rounded,
+                size: 16, color: titleColor.withValues(alpha: 0.5)),
+          ],
+        ),
+      ),
     );
   }
 
@@ -233,6 +426,46 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ),
             const Spacer(),
+            Semantics(
+              button: true,
+              label: 'Messages',
+              child: _Pressable(
+                onTap: () => openMessaging(context),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: glassFill(isDark),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black
+                            .withValues(alpha: isDark ? 0.25 : 0.05),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      Icon(Icons.chat_bubble_outline_rounded,
+                          color: titleColor, size: 21),
+                      Positioned(
+                        top: -4,
+                        right: -6,
+                        child: ValueListenableBuilder<int>(
+                          valueListenable: MessagingHub.instance.unreadTotal,
+                          builder: (_, n, __) => CountBadge(count: n),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
             _Pressable(
               onTap: () => Navigator.push(
                 context,
@@ -270,7 +503,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           shape: BoxShape.circle,
                           border: Border.all(
                               color: isDark
-                                  ? const Color(0xFF1A2427)
+                                  ? const Color(0xFF141B2E)
                                   : Colors.white,
                               width: 1.5),
                         ),
@@ -285,6 +518,46 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         const SizedBox(height: 26),
         Row(
           children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Assalam-o-Alaikum,',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.lavender,
+                      fontFamily: 'Poppins',
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    firstName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w600,
+                      color: titleColor,
+                      fontFamily: 'Poppins',
+                      height: 1.15,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'What would you like to translate today?',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: subColor,
+                      fontFamily: 'Poppins',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
             _Pressable(
               onTap: () => _switchTab(4),
               child: Container(
@@ -293,7 +566,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 decoration: BoxDecoration(
                   gradient: _localPhotoPath == null
                       ? const LinearGradient(
-                          colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
+                          colors: [Color(0xFF7567F8), Color(0xFF5646D8)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         )
@@ -321,36 +594,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           ),
                         ),
                       ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Hi, $firstName 👋',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 23,
-                      fontWeight: FontWeight.w800,
-                      color: titleColor,
-                      fontFamily: 'Poppins',
-                      height: 1.1,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'What would you like to translate today?',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: subColor,
-                      fontFamily: 'Poppins',
-                    ),
-                  ),
-                ],
               ),
             ),
           ],
@@ -420,7 +663,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget _statDivider(bool isDark) => Container(
         width: 1,
         height: 46,
-        color: isDark ? Colors.white12 : const Color(0xFFE3EEF0),
+        color: isDark ? Colors.white12 : const Color(0xFF293044),
       );
 
   Widget _stat(
@@ -468,198 +711,137 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   // ─── Translate hero (focal point) ─────────────────────────────────────────
 
   Widget _buildTranslateHero(bool isDark) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: AppColors.heroGradient,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.42),
-            blurRadius: 28,
-            offset: const Offset(0, 14),
-          ),
-        ],
-      ),
+    return _Pressable(
+      onTap: () => _switchTab(1),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: Stack(
-          children: [
-            // Subtle top sheen (gives depth without decorative circles)
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.10),
-                      Colors.transparent,
-                    ],
-                    stops: const [0.0, 0.5],
-                  ),
+        borderRadius: BorderRadius.circular(32),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(32),
+              color: const Color(0xFF293044).withValues(alpha: 0.60),
+              border: Border.all(
+                  color: AppColors.lavender.withValues(alpha: 0.30)),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.25),
+                  blurRadius: 36,
+                  offset: const Offset(0, 16),
                 ),
-              ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            child: Column(
+              children: [
+                ScaleTransition(
+                  scale: _pulse,
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
-                      ScaleTransition(
-                        scale: _pulse,
-                        child: Container(
-                          width: 54,
-                          height: 54,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Padding(
-                            padding: const EdgeInsets.all(5),
-                            child: Image.asset('assets/icons/with_sign.png',
-                                fit: BoxFit.contain),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Text(
-                                  'AI Translation',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                    fontFamily: 'Poppins',
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 5,
-                                        height: 5,
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFF4ADE80),
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      const Text(
-                                        'LIVE',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 8.5,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 0.6,
-                                          fontFamily: 'Poppins',
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Text(
-                              'Real-time sign detection',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.78),
-                                fontSize: 12,
-                                fontFamily: 'Poppins',
-                              ),
+                      Container(
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.primary.withValues(alpha: 0.35),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.5),
+                              blurRadius: 30,
                             ),
                           ],
                         ),
                       ),
+                      Container(
+                        width: 80,
+                        height: 80,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.button,
+                          border: Border.all(
+                              color: AppColors.lavender.withValues(alpha: 0.4)),
+                        ),
+                        child: const Icon(Icons.photo_camera_rounded,
+                            color: Color(0xFFF4F5FF), size: 34),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  Container(
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Start Signing',
+                  style: TextStyle(
+                    color: Color(0xFFF4F5FF),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: 'Poppins',
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Translate your sign gestures into words.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFFBFC6E0),
+                    fontSize: 13.5,
+                    fontFamily: 'Poppins',
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF004F57).withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                        color: AppColors.secondary.withValues(alpha: 0.35)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircleAvatar(
+                          radius: 4, backgroundColor: Color(0xFF75DCEB)),
+                      SizedBox(width: 8),
+                      Text('Camera Ready',
+                          style: TextStyle(
+                              color: Color(0xFFCFF8FF),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              fontFamily: 'Poppins')),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                ValueListenableBuilder<SignLanguage>(
+                  valueListenable: selectedSignLanguage,
+                  builder: (context, lang, _) => Container(
                     padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
+                      color: Colors.white.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Row(
                       children: [
-                        _heroLangBtn('English', _isEnglish,
-                            () => setState(() => _isEnglish = true)),
+                        _heroLangBtn('English', !lang.isUrduFamily,
+                            () => selectedSignLanguage.value = SignLanguage.asl),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 6),
                           child: Icon(Icons.swap_horiz_rounded,
                               color: Colors.white.withValues(alpha: 0.75),
                               size: 18),
                         ),
-                        _heroLangBtn(
-                            'Urdu',
-                            !_isEnglish,
-                            () => CustomErrorUI.showSnackBar(context,
-                                'Urdu (PSL) recognition is coming soon. Use English or Numbers for now.',
-                                isError: false)),
+                        _heroLangBtn('Urdu', lang.isUrduFamily,
+                            () => selectedSignLanguage.value = SignLanguage.psl),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  _Pressable(
-                    onTap: () => _switchTab(1),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.14),
-                            blurRadius: 14,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.videocam_rounded,
-                              color: AppColors.primary, size: 21),
-                          SizedBox(width: 10),
-                          Text(
-                            'Start Translating',
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 15.5,
-                              fontFamily: 'Poppins',
-                            ),
-                          ),
-                          SizedBox(width: 8),
-                          Icon(Icons.arrow_forward_rounded,
-                              color: AppColors.primary, size: 18),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -765,7 +947,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       strokeWidth: 7,
                       strokeCap: StrokeCap.round,
                       backgroundColor:
-                          isDark ? Colors.white12 : const Color(0xFFE0F3F1),
+                          isDark ? Colors.white12 : const Color(0xFF2A3050),
                       valueColor: const AlwaysStoppedAnimation<Color>(
                           AppColors.primary),
                     ),
@@ -1066,8 +1248,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: isDark
-                        ? [const Color(0xFF0F1517), const Color(0xFF131B1D)]
-                        : [const Color(0xFFE0F3F1), const Color(0xFFF3F9FA)],
+                        ? [const Color(0xFF10172A), const Color(0xFF131B1D)]
+                        : [const Color(0xFF2A3050), const Color(0xFF10172A)],
                   ),
                 ),
                 padding: const EdgeInsets.all(12),
@@ -1095,7 +1277,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
+                              colors: [Color(0xFF7567F8), Color(0xFF5646D8)],
                             ),
                             borderRadius: BorderRadius.circular(8),
                           ),

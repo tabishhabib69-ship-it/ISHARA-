@@ -164,6 +164,7 @@ firebase-debug.log
 
 # Firebase Functions
 functions/node_modules/
+firestore_tests/node_modules/
 functions/.env
 functions/.env.*
 functions/lib/

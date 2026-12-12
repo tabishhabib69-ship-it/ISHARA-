@@ -95,7 +95,7 @@ class AboutSignoraScreen extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(26),
             gradient: const LinearGradient(
-              colors: [Color(0xFF3DB5A6), Color(0xFF23867A)],
+              colors: [Color(0xFF7567F8), Color(0xFF5646D8)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),

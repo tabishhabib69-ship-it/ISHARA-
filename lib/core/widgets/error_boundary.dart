@@ -80,12 +80,12 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: const Color(0xFFBA1A1A).withValues(alpha: 0.06),
+              color: const Color(0xFFFF897D).withValues(alpha: 0.06),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.warning_amber_rounded,
-              color: Color(0xFFBA1A1A),
+              color: Color(0xFFFF897D),
               size: 40,
             ),
           ),
@@ -99,7 +99,7 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
               fontFamily: 'Poppins',
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF1F2D33),
+              color: Color(0xFFF4F5FF),
             ),
           ),
           const SizedBox(height: 8),
@@ -109,7 +109,7 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 13,
-              color: Color(0xFF7D8D93),
+              color: Color(0xFF8E96B3),
             ),
           ),
           if (_errorMessage != null) ...[
@@ -117,7 +117,7 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF3F4),
+                color: const Color(0xFF293044),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -127,7 +127,7 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
                 style: const TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 11,
-                  color: Color(0xFF7D8D93),
+                  color: Color(0xFF8E96B3),
                 ),
               ),
             ),
@@ -136,7 +136,7 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
           if (widget.onRetry != null)
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2A9D8F),
+                backgroundColor: const Color(0xFF7567F8),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

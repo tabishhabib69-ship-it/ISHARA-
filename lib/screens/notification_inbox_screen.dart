@@ -106,7 +106,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF0F1517) : const Color(0xFFF3F9FA);
+    final bg = isDark ? const Color(0xFF10172A) : const Color(0xFF10172A);
     final titleColor = isDark ? Colors.white : AppColors.darkBlue;
 
     return Scaffold(
@@ -121,7 +121,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
             onTap: () => Navigator.pop(context),
             child: Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1A2427) : Colors.white,
+                color: isDark ? const Color(0xFF141B2E) : Colors.white,
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
@@ -192,7 +192,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1A2427) : Colors.white,
+        color: isDark ? const Color(0xFF141B2E) : Colors.white,
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(

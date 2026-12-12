@@ -70,7 +70,7 @@ class _TranslationHistoryScreenState extends State<TranslationHistoryScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1C2629) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF293044) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Clear all history?',
             style: TextStyle(
@@ -363,7 +363,7 @@ class _TranslationHistoryScreenState extends State<TranslationHistoryScreen> {
         }
         return ListView.builder(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
           itemCount: entries.length,
           itemBuilder: (context, index) {
             final e = entries[index];
@@ -473,7 +473,7 @@ class _HistoryCard extends StatelessWidget {
   });
 
   Color get _langColor =>
-      entry.lang == 'English' ? const Color(0xFF4FB3C4) : const Color(0xFF4FB3C4);
+      entry.lang == 'English' ? const Color(0xFF75DCEB) : const Color(0xFF75DCEB);
 
   Color get _confidenceColor {
     if (entry.confidence >= 90) return Colors.green.shade600;
@@ -699,7 +699,7 @@ class _DetailSheet extends StatelessWidget {
             constraints: const BoxConstraints(maxHeight: 260),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF121A1C) : const Color(0xFFF2F8F9),
+              color: isDark ? const Color(0xFF10172A) : const Color(0xFF141B2E),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                   color: isDark ? Colors.white12 : Colors.grey.shade200),
@@ -857,7 +857,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           colorScheme: ColorScheme.light(
             primary: AppColors.primary,
             onPrimary: Colors.white,
-            surface: (widget.isDark ? const Color(0xFF1C2629) : Colors.white),
+            surface: (widget.isDark ? const Color(0xFF293044) : Colors.white),
             onSurface: widget.isDark ? Colors.white : AppColors.darkBlue,
           ),
         ),
@@ -904,7 +904,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bg = (widget.isDark ? const Color(0xFF1C2629) : Colors.white);
+    final bg = (widget.isDark ? const Color(0xFF293044) : Colors.white);
     final textColor = widget.isDark ? Colors.white : AppColors.darkBlue;
 
     return Container(
@@ -1027,7 +1027,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                   color: widget.isDark ? Colors.white24 : Colors.grey.shade200),
-              color: widget.isDark ? const Color(0xFF121A1C) : const Color(0xFFF2F8F9),
+              color: widget.isDark ? const Color(0xFF10172A) : const Color(0xFF141B2E),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1056,7 +1056,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           decoration: BoxDecoration(
             color: isSelected
                 ? AppColors.primary
-                : (widget.isDark ? const Color(0xFF121A1C) : const Color(0xFFF2F8F9)),
+                : (widget.isDark ? const Color(0xFF10172A) : const Color(0xFF141B2E)),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: isSelected

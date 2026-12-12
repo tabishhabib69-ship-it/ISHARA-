@@ -49,7 +49,7 @@ class AppErrorHandler {
   /// Branded error widget that replaces the ugly red screen.
   static Widget _buildErrorWidget(FlutterErrorDetails details) {
     return Material(
-      color: const Color(0xFFF3F9FA),
+      color: const Color(0xFF10172A),
       child: SafeArea(
         child: Center(
           child: Padding(
@@ -64,14 +64,14 @@ class AppErrorHandler {
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
                       colors: [
-                        const Color(0xFFBA1A1A).withValues(alpha: 0.1),
-                        const Color(0xFFBA1A1A).withValues(alpha: 0.05),
+                        const Color(0xFFFF897D).withValues(alpha: 0.1),
+                        const Color(0xFFFF897D).withValues(alpha: 0.05),
                       ],
                     ),
                   ),
                   child: const Icon(
                     Icons.bug_report_rounded,
-                    color: Color(0xFFBA1A1A),
+                    color: Color(0xFFFF897D),
                     size: 48,
                   ),
                 ),
@@ -84,7 +84,7 @@ class AppErrorHandler {
                     fontFamily: 'Poppins',
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1F2D33),
+                    color: Color(0xFFF4F5FF),
                     decoration: TextDecoration.none,
                   ),
                 ),
@@ -98,7 +98,7 @@ class AppErrorHandler {
                     fontFamily: 'Poppins',
                     fontSize: 14,
                     fontWeight: FontWeight.normal,
-                    color: Color(0xFF7D8D93),
+                    color: Color(0xFF8E96B3),
                     height: 1.5,
                     decoration: TextDecoration.none,
                   ),
@@ -112,7 +112,7 @@ class AppErrorHandler {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEAF3F4),
+                      color: const Color(0xFF293044),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -123,7 +123,7 @@ class AppErrorHandler {
                         fontFamily: 'monospace',
                         fontSize: 11,
                         fontWeight: FontWeight.normal,
-                        color: Color(0xFF7D8D93),
+                        color: Color(0xFF8E96B3),
                         decoration: TextDecoration.none,
                       ),
                     ),

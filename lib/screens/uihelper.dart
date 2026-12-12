@@ -17,7 +17,7 @@ class UiHelper {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFF293044),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -32,7 +32,7 @@ class UiHelper {
         obscureText: toHide,
         validator: validator,
         keyboardType: keyboardType,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'Poppins',
           fontSize: 15,
           fontWeight: FontWeight.w500,
@@ -40,7 +40,7 @@ class UiHelper {
         ),
         decoration: InputDecoration(
           hintText: text,
-          hintStyle: const TextStyle(
+          hintStyle: TextStyle(
             color: AppColors.textLight,
             fontSize: 14,
             fontFamily: 'Poppins',
@@ -70,7 +70,7 @@ class UiHelper {
           ),
 
           filled: true,
-          fillColor: Colors.white,
+          fillColor: const Color(0xFF293044),
 
           contentPadding: const EdgeInsets.symmetric(
             vertical: 18,

@@ -5,7 +5,6 @@ import 'package:Signora/screens/uihelper.dart';
 import 'package:Signora/screens/Signuppage.dart';
 import 'package:Signora/screens/forgotpassword.dart';
 import 'package:Signora/screens/main_navigation.dart';
-import 'package:Signora/screens/PhoneAuth.dart';
 import '../theme/app_colors.dart';
 import '../widgets/custom_error_ui.dart';
 import '../core/repositories/auth_repository.dart';
@@ -201,6 +200,11 @@ class _loginpageState extends State<loginpage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
+        child: LayoutBuilder(
+         builder: (context, constraints) => SingleChildScrollView(
+          child: ConstrainedBox(
+           constraints: BoxConstraints(minHeight: constraints.maxHeight),
+           child: IntrinsicHeight(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28),
           child: Column(
@@ -208,7 +212,7 @@ class _loginpageState extends State<loginpage> {
             children: [
               const SizedBox(height: 28),
 
-              const Text(
+              Text(
                 "Sign In",
                 style: TextStyle(
                     fontSize: 28,
@@ -216,7 +220,7 @@ class _loginpageState extends State<loginpage> {
                     color: AppColors.textDark),
               ),
               const SizedBox(height: 5),
-              const Text(
+              Text(
                 "Enter your credentials to access your account",
                 style: TextStyle(color: AppColors.textLight, fontSize: 13),
               ),
@@ -306,10 +310,10 @@ class _loginpageState extends State<loginpage> {
                 height: 50,
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.grey.shade300),
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14)),
-                    backgroundColor: Colors.white,
+                    backgroundColor: const Color(0xFF293044),
                   ),
                   onPressed: _isGoogleLoading ? null : signInWithGoogle,
                   child: _isGoogleLoading
@@ -323,7 +327,7 @@ class _loginpageState extends State<loginpage> {
                             SvgPicture.string(_kGoogleGSvg,
                                 width: 22, height: 22),
                             const SizedBox(width: 10),
-                            const Text(
+                            Text(
                               "Continue with Google",
                               style: TextStyle(
                                   color: AppColors.textDark,
@@ -337,43 +341,16 @@ class _loginpageState extends State<loginpage> {
 
               const SizedBox(height: 12),
 
-              // ── Continue with Phone ──
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.grey.shade300),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                    backgroundColor: Colors.white,
-                  ),
-                  onPressed: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const PhoneAuth())),
-                  icon: const Icon(Icons.phone_rounded,
-                      size: 20, color: AppColors.primary),
-                  label: const Text(
-                    "Continue with Phone",
-                    style: TextStyle(
-                        color: AppColors.textDark,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
               // ── Continue as Guest (anonymous) ──
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.grey.shade300),
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14)),
-                    backgroundColor: Colors.white,
+                    backgroundColor: const Color(0xFF293044),
                   ),
                   onPressed: _isGuestLoading ? null : signInAsGuest,
                   icon: _isGuestLoading
@@ -381,9 +358,9 @@ class _loginpageState extends State<loginpage> {
                           height: 18,
                           width: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.person_outline_rounded,
+                      : Icon(Icons.person_outline_rounded,
                           size: 20, color: AppColors.textMedium),
-                  label: const Text(
+                  label: Text(
                     "Continue as Guest",
                     style: TextStyle(
                         color: AppColors.textDark,
@@ -399,7 +376,7 @@ class _loginpageState extends State<loginpage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text("Don't have an account? ",
+                    Text("Don't have an account? ",
                         style: TextStyle(color: AppColors.textLight)),
                     GestureDetector(
                       onTap: () => Navigator.push(
@@ -419,6 +396,10 @@ class _loginpageState extends State<loginpage> {
               const SizedBox(height: 20),
             ],
           ),
+        ),
+           ),
+          ),
+         ),
         ),
       ),
     );
