@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../theme/app_colors.dart';
@@ -377,7 +378,7 @@ class _NavigationMenuScreenState extends State<NavigationMenuScreen> {
                     children: [
                       Icon(Icons.logout_rounded, color: Colors.red, size: 22),
                       SizedBox(width: 10),
-                      Text("Sign Out", style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, color: Colors.red, fontSize: 17)),
+                      Flexible(child: Text("Sign Out", style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, color: Colors.red, fontSize: 17), overflow: TextOverflow.ellipsis, maxLines: 2)),
                     ],
                   ),
                   content: Text(

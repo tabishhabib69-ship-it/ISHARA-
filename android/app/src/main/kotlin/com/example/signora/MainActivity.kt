@@ -51,6 +51,8 @@ class MainActivity : FlutterActivity() {
     private var aslInterpreter: Interpreter? = null
     private var pslInterpreter: Interpreter? = null
     private var numInterpreter: Interpreter? = null
+    private var gestInterpreter: Interpreter? = null
+    private var gestLabels: List<String> = emptyList()
     private var aslLabels: List<String> = emptyList()
     private var pslLabels: List<Pair<String, String?>> = emptyList()
     private var numLabels: List<String> = emptyList()
@@ -214,6 +216,7 @@ class MainActivity : FlutterActivity() {
                             val loaded = when (lang) {
                                 "psl" -> pslInterpreter != null
                                 "num" -> numInterpreter != null
+                                "gest" -> gestInterpreter != null
                                 "aslw", "pslw" -> wordInterpreters.containsKey(lang)
                                 else -> aslInterpreter != null
                             }
@@ -239,6 +242,8 @@ class MainActivity : FlutterActivity() {
         aslLabels = loadAslLabels("signora_asl_labels.txt")
         pslLabels = loadPslLabels("signora_psl_labels.txt")
         numLabels = loadPlainLabels("signora_num_labels.txt")
+        gestInterpreter = loadInterpreterOrNull("signora_gest.tflite", options)
+        gestLabels = loadPlainLabels("signora_gest_labels.txt")
         for (name in listOf("aslw", "pslw")) {
             val interp = loadInterpreterOrNull("signora_$name.tflite", options) ?: continue
             wordInterpreters[name] = interp
@@ -308,6 +313,7 @@ class MainActivity : FlutterActivity() {
         val interp: Interpreter = (when (lang) {
             "psl" -> pslInterpreter
             "num" -> numInterpreter
+            "gest" -> gestInterpreter
             else -> aslInterpreter
         }) ?: return JSONObject().put("label", "uncertain").put("confidence", 0.0).put("urduChar", JSONObject.NULL).toString()
 
@@ -327,6 +333,7 @@ class MainActivity : FlutterActivity() {
         val labelsForLang: List<String> = when (lang) {
             "psl" -> pslLabels.map { it.first }
             "num" -> numLabels
+            "gest" -> gestLabels
             else -> aslLabels
         }
         val top3 = probs.indices.sortedByDescending { probs[it] }.take(3)
@@ -352,6 +359,11 @@ class MainActivity : FlutterActivity() {
             json.put("label", name).put("confidence", topConf.toDouble()).put("urduChar", urdu ?: JSONObject.NULL)
         } else if (lang == "num" && topIdx < numLabels.size) {
             json.put("label", numLabels[topIdx]).put("confidence", topConf.toDouble()).put("urduChar", JSONObject.NULL)
+        } else if (lang == "gest") {
+            // "other" = a hand that is not one of the gestures: show nothing.
+            val g = if (topIdx < gestLabels.size) gestLabels[topIdx] else "other"
+            json.put("label", if (g == "other") "uncertain" else g)
+                .put("confidence", topConf.toDouble()).put("urduChar", JSONObject.NULL)
         } else if (lang != "psl" && lang != "num" && topIdx < aslLabels.size) {
             json.put("label", aslLabels[topIdx]).put("confidence", topConf.toDouble()).put("urduChar", JSONObject.NULL)
         } else {
@@ -646,6 +658,7 @@ class MainActivity : FlutterActivity() {
         aslInterpreter?.close()
         pslInterpreter?.close()
         numInterpreter?.close()
+        gestInterpreter?.close()
         wordInterpreters.values.forEach { it.close() }
         super.onDestroy()
     }

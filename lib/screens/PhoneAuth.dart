@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -302,6 +304,7 @@ class _PhoneAuthPageState extends State<PhoneAuth> {
                             ),
                           ),
                           child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(_selectedCountry.flag,
                                   style: const TextStyle(fontSize: 22)),
@@ -313,8 +316,7 @@ class _PhoneAuthPageState extends State<PhoneAuth> {
                                   fontWeight: FontWeight.bold,
                                   color: isDark ? Colors.white : AppColors.darkBlue,
                                   fontFamily: 'Poppins',
-                                ),
-                              ),
+                                )),
                               const SizedBox(width: 4),
                               Icon(Icons.keyboard_arrow_down_rounded,
                                   size: 18,
@@ -342,7 +344,7 @@ class _PhoneAuthPageState extends State<PhoneAuth> {
                           decoration: InputDecoration(
                             counterText: '',
                             border: InputBorder.none,
-                            hintText: '3XX XXXXXXX',
+                            hintText: tl('3XX XXXXXXX'),
                             hintStyle: TextStyle(
                               fontSize: 15,
                               color: isDark ? Colors.white30 : Colors.grey.shade400,
@@ -362,14 +364,13 @@ class _PhoneAuthPageState extends State<PhoneAuth> {
                     Icon(Icons.shield_outlined, size: 14,
                         color: isDark ? Colors.white38 : Colors.grey.shade400),
                     const SizedBox(width: 6),
-                    Text(
+                    Flexible(child: Text(
                       'Your number stays private. Used only for sign in.',
                       style: TextStyle(
                         fontSize: 11,
                         color: isDark ? Colors.white38 : Colors.grey.shade500,
                         fontFamily: 'Poppins',
-                      ),
-                    ),
+                      ), overflow: TextOverflow.ellipsis, maxLines: 2)),
                   ],
                 ),
               ] else ...[
@@ -402,7 +403,7 @@ class _PhoneAuthPageState extends State<PhoneAuth> {
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: InputDecoration(
                       counterText: '',
-                      hintText: '• • • • • •',
+                      hintText: tl('• • • • • •'),
                       hintStyle: TextStyle(
                         fontSize: 20,
                         letterSpacing: 8,
@@ -567,7 +568,7 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
                   fontSize: 14,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Search country or code...',
+                  hintText: tl('Search country or code...'),
                   hintStyle: TextStyle(
                     color: isDark ? Colors.white30 : Colors.grey.shade400,
                     fontFamily: 'Poppins',

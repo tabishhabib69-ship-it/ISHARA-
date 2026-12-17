@@ -1,5 +1,7 @@
+import '../../l10n/app_lang.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../l10n/text.dart';
 
 import '../../theme/app_colors.dart';
 import '../../widgets/custom_error_ui.dart';
@@ -141,13 +143,13 @@ class _MyConnectionsScreenState extends State<MyConnectionsScreen> {
                           color: AppColors.primary)
                       : Row(mainAxisSize: MainAxisSize.min, children: [
                           IconButton(
-                            tooltip: 'Message ${p.name}',
+                            tooltip: tl('Message ${p.name}'),
                             icon: const Icon(Icons.chat_rounded,
                                 color: AppColors.primary),
                             onPressed: () => _openChat(p),
                           ),
                           PopupMenuButton<String>(
-                            tooltip: 'More',
+                            tooltip: tl('More'),
                             icon: Icon(Icons.more_vert_rounded,
                                 color: subColor(isDark)),
                             onSelected: (_) => _remove(p),

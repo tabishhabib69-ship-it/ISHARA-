@@ -1,12 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
 import 'translation_history_screen.dart';
 import 'camera_translate_screen.dart';
 import 'learning.dart';
+import '../l10n/app_lang.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass.dart';
-import '../services/voice_guide_service.dart';
 import '../services/incoming_share_service.dart';
 import 'incoming_message_screen.dart';
 
@@ -34,9 +35,6 @@ class MainNavigationState extends State<MainNavigation> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
-    // Voice Guidance: announce the starting screen for blind users.
-    WidgetsBinding.instance.addPostFrameCallback(
-        (_) => VoiceGuideService.instance.announceTab(_currentIndex));
     // A message shared in from WhatsApp opens the Incoming Message screen.
     IncomingShareService.instance.addListener(_openSharedMessage);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openSharedMessage());
@@ -58,7 +56,6 @@ class MainNavigationState extends State<MainNavigation> {
   }
 
   void switchTab(int index) {
-    if (index != _currentIndex) VoiceGuideService.instance.announceTab(index);
     setState(() => _currentIndex = index);
   }
 
@@ -98,14 +95,15 @@ class MainNavigationState extends State<MainNavigation> {
           ),
           child: Row(
             children: [
-              _tab(0, Icons.home_rounded, Icons.home_outlined, 'Home', isDark),
+              _tab(0, Icons.home_rounded, Icons.home_outlined,
+                  tr('Home', 'ہوم'), isDark),
               _tab(3, Icons.menu_book_rounded, Icons.menu_book_outlined,
-                  'Learn', isDark),
+                  tr('Learn', 'سیکھیں'), isDark),
               _centerCameraButton(isDark),
-              _tab(2, Icons.history_rounded, Icons.history_outlined, 'History',
-                  isDark),
+              _tab(2, Icons.history_rounded, Icons.history_outlined,
+                  tr('History', 'ہسٹری'), isDark),
               _tab(4, Icons.person_rounded, Icons.person_outline_rounded,
-                  'Profile', isDark),
+                  tr('Profile', 'پروفائل'), isDark),
             ],
           ),
         ),

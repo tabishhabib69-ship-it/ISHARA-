@@ -18,7 +18,11 @@ PSL_URDU = {
 }
 PSL_LABELS = list(PSL_URDU)
 
-LABELS = {"asl": ASL_LABELS, "num": NUM_LABELS, "psl": PSL_LABELS}
+# Famous hand gestures (static, one frame). "other" is a catch-all for any hand
+# that is not one of the gestures, so a random hand is not forced into one.
+GEST_LABELS = ["phone", "victory", "thumbs_up", "i_love_you", "other"]
+
+LABELS = {"asl": ASL_LABELS, "num": NUM_LABELS, "psl": PSL_LABELS, "gest": GEST_LABELS}
 
 
 def label_lines(lang):

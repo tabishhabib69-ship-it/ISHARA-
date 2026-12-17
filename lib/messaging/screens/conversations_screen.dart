@@ -1,8 +1,10 @@
+import '../../l10n/app_lang.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../l10n/text.dart';
 
 import '../../theme/app_colors.dart';
 import '../../widgets/glass.dart';
@@ -95,12 +97,12 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       title: 'Messages',
       actions: [
         IconButton(
-          tooltip: 'Discover people',
+          tooltip: tl('Discover people'),
           icon: Icon(Icons.person_search_rounded, color: tc),
           onPressed: () => _go(const DiscoverPeopleScreen()),
         ),
         PopupMenuButton<String>(
-          tooltip: 'More',
+          tooltip: tl('More'),
           icon: Icon(Icons.more_vert_rounded, color: tc),
           onSelected: _menu,
           itemBuilder: (_) => const [

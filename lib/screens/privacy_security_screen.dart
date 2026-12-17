@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -131,12 +132,12 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
         title: Row(children: [
           const Icon(Icons.delete_outline_rounded, color: AppColors.error),
           const SizedBox(width: 10),
-          Text('Clear History',
+          Flexible(child: Text('Clear History',
               style: TextStyle(
                   fontFamily: 'Poppins',
                   fontWeight: FontWeight.bold,
                   fontSize: 17,
-                  color: kSettingsTitle(isDark))),
+                  color: kSettingsTitle(isDark)), overflow: TextOverflow.ellipsis, maxLines: 2)),
         ]),
         content: Text(
           'This will permanently remove all your saved translations. This cannot be undone.',
@@ -371,11 +372,11 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
         title: const Row(children: [
           Icon(Icons.warning_amber_rounded, color: AppColors.error),
           SizedBox(width: 8),
-          Text('Delete Account',
+          Flexible(child: Text('Delete Account',
               style: TextStyle(
                   fontFamily: 'Poppins',
                   fontWeight: FontWeight.bold,
-                  color: AppColors.error)),
+                  color: AppColors.error), overflow: TextOverflow.ellipsis, maxLines: 2)),
         ]),
         content: Text(
           'This will permanently delete your account and all your data. This action cannot be undone.',

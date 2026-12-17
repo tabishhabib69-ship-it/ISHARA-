@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
 
-enum SignLanguage { asl, psl, numbers, aslWords, pslWords }
+enum SignLanguage { asl, psl, numbers, aslWords, pslWords, gestures }
 
 extension SignLanguageInfo on SignLanguage {
   /// Model key used by the native side (signora_<code>.tflite).
@@ -11,6 +11,7 @@ extension SignLanguageInfo on SignLanguage {
         SignLanguage.numbers => 'num',
         SignLanguage.aslWords => 'aslw',
         SignLanguage.pslWords => 'pslw',
+        SignLanguage.gestures => 'gest',
       };
 
   /// Word models classify a whole movement clip instead of one frame.

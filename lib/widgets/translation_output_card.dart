@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import '../services/speech_controller.dart';
 import '../theme/app_colors.dart';
 import 'glass.dart';
@@ -73,13 +75,13 @@ class TranslationOutputCard extends StatelessWidget {
           if (hasText) ...[
             IconButton(
                 icon: Icon(Icons.copy_rounded, size: 18, color: AppColors.textLight),
-                tooltip: 'Copy',
+                tooltip: tl('Copy'),
                 onPressed: onCopy,
                 constraints: const BoxConstraints(), padding: const EdgeInsets.all(6)),
             const SizedBox(width: 4),
             IconButton(
                 icon: Icon(Icons.clear_rounded, size: 18, color: AppColors.textLight),
-                tooltip: 'Clear',
+                tooltip: tl('Clear'),
                 onPressed: onClear,
                 constraints: const BoxConstraints(), padding: const EdgeInsets.all(6)),
           ],
@@ -103,7 +105,7 @@ class TranslationOutputCard extends StatelessWidget {
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: isDark ? Colors.white : AppColors.textDark, height: 1.4, fontFamily: 'Poppins', letterSpacing: 1),
             cursorColor: AppColors.primary,
             decoration: InputDecoration(
-              hintText: 'Sign to build text — or type here — then tap Speak',
+              hintText: tl('Sign to build text — or type here — then tap Speak'),
               hintStyle: TextStyle(color: isDark ? Colors.white38 : AppColors.textLight.withValues(alpha: 0.7), fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'Poppins', letterSpacing: 0),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.all(16),
@@ -120,8 +122,8 @@ class TranslationOutputCard extends StatelessWidget {
               const Icon(Icons.check_circle_outline_rounded, size: 13, color: AppColors.success), const SizedBox(width: 4),
               Text('Confidence: ${(confidence * 100).toInt()}%', style: const TextStyle(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Poppins')),
             ]),
-            Text('$languageName Model',
-                style: TextStyle(color: AppColors.textLight.withValues(alpha: 0.7), fontSize: 11, fontFamily: 'Poppins')),
+            Flexible(child: Text('$languageName Model',
+                style: TextStyle(color: AppColors.textLight.withValues(alpha: 0.7), fontSize: 11, fontFamily: 'Poppins'), overflow: TextOverflow.ellipsis, maxLines: 2)),
           ]),
         ],
 
@@ -239,7 +241,7 @@ class TranslationOutputCard extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       // ── Speed selector ──
       Row(children: [
-        Text('Speed:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Poppins', color: isDark ? Colors.white60 : AppColors.textLight)),
+        Flexible(child: Text('Speed:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Poppins', color: isDark ? Colors.white60 : AppColors.textLight), overflow: TextOverflow.ellipsis, maxLines: 2)),
         const SizedBox(width: 8),
         for (final option in [('Slow', 0.38), ('Normal', 0.52), ('Fast', 0.75)]) ...[
           GestureDetector(

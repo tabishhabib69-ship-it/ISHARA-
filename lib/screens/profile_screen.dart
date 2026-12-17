@@ -1,15 +1,16 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../l10n/app_lang.dart';
 import '../theme/app_colors.dart';
 import '../core/prefs_keys.dart';
 import '../core/repositories/auth_repository.dart';
 import '../core/repositories/auth_repository_impl.dart';
 import '../widgets/settings_widgets.dart';
 import '../widgets/custom_error_ui.dart';
-import '../services/voice_guide_service.dart';
 import '../theme/theme_controller.dart';
 import 'loginpage.dart';
 import 'edit_profile_screen.dart';
@@ -76,7 +77,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Padding(
               padding: const EdgeInsets.only(left: 6, top: 4, bottom: 4),
               child: Text(
-                'Profile',
+                tr('Profile', 'پروفائل'),
                 style: TextStyle(
                   fontFamily: 'Poppins',
                   fontSize: 28,
@@ -90,39 +91,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             // Preferences
             SettingsSection(
-              header: 'Preferences',
+              header: tr('Preferences', 'ترجیحات'),
               children: [
                 SettingsSwitchTile(
                   icon: Icons.storage_rounded,
                   iconColor: AppColors.primary,
-                  title: 'Save History',
+                  title: tr('Save History', 'ہسٹری محفوظ کریں'),
                   value: _saveHistory,
                   onChanged: (v) {
                     setState(() => _saveHistory = v);
                     _setBool(PrefsKeys.saveHistory, v);
                   },
                 ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: urduNotifier,
+                  builder: (_, urdu, __) => SettingsSwitchTile(
+                    icon: Icons.language_rounded,
+                    iconColor: AppColors.primary,
+                    title: urdu ? 'اردو زبان' : 'Urdu Language (اردو)',
+                    subtitle: urdu
+                        ? 'انگریزی پر واپس جانے کے لیے بند کریں'
+                        : 'Show the app in Urdu',
+                    value: urdu,
+                    onChanged: (v) => setAppUrdu(v),
+                  ),
+                ),
                 ValueListenableBuilder<ThemeMode>(
                   valueListenable: themeModeNotifier,
                   builder: (_, mode, __) => SettingsSwitchTile(
                     icon: Icons.dark_mode_outlined,
                     iconColor: AppColors.primary,
-                    title: 'Dark Mode',
+                    title: tr('Dark Mode', 'ڈارک موڈ'),
                     value: mode == ThemeMode.dark,
                     onChanged: (v) => setThemeMode(v ? ThemeMode.dark : ThemeMode.light),
-                  ),
-                ),
-                // Accessibility: spoken navigation + signs read aloud,
-                // designed for blind and low-vision users.
-                ValueListenableBuilder<bool>(
-                  valueListenable: VoiceGuideService.instance.enabled,
-                  builder: (_, on, __) => SettingsSwitchTile(
-                    icon: Icons.record_voice_over_outlined,
-                    iconColor: AppColors.primary,
-                    title: 'Voice Guidance',
-                    value: on,
-                    onChanged: (v) =>
-                        VoiceGuideService.instance.setEnabled(v),
                   ),
                 ),
               ],
@@ -130,18 +131,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             // Account
             SettingsSection(
-              header: 'Account',
+              header: tr('Account', 'اکاؤنٹ'),
               children: [
                 SettingsTile(
                   icon: Icons.edit_outlined,
                   iconColor: AppColors.primary,
-                  title: 'Edit Profile',
+                  title: tr('Edit Profile', 'پروفائل میں ترمیم'),
                   onTap: _openEditProfile,
                 ),
                 SettingsTile(
                   icon: Icons.lock_outline_rounded,
                   iconColor: AppColors.primary,
-                  title: 'Privacy & Security',
+                  title: tr('Privacy & Security', 'پرائیویسی اور سیکیورٹی'),
                   onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -150,7 +151,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 SettingsTile(
                   icon: Icons.notifications_active_outlined,
                   iconColor: AppColors.primary,
-                  title: 'Notifications',
+                  title: tr('Notifications', 'اطلاعات'),
                   onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -161,12 +162,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             // Support & About
             SettingsSection(
-              header: 'Support & About',
+              header: tr('Support & About', 'مدد اور معلومات'),
               children: [
                 SettingsTile(
                   icon: Icons.help_outline_rounded,
                   iconColor: AppColors.primary,
-                  title: 'Help & Support',
+                  title: tr('Help & Support', 'مدد اور سپورٹ'),
                   onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -175,7 +176,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 SettingsTile(
                   icon: Icons.info_outline_rounded,
                   iconColor: AppColors.primary,
-                  title: 'About Ishara',
+                  title: tr('About Ishara', 'اشارہ کے بارے میں'),
                   onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -470,15 +471,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Icon(Icons.logout_rounded, color: AppColors.error, size: 20),
                 SizedBox(width: 10),
-                Text(
+                Flexible(child: Text(
                   'Sign Out',
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
                     color: AppColors.error,
-                  ),
-                ),
+                  ), overflow: TextOverflow.ellipsis, maxLines: 2)),
               ],
             ),
           ),
@@ -498,12 +498,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Icon(Icons.logout_rounded, color: AppColors.error, size: 22),
             SizedBox(width: 10),
-            Text('Sign Out',
+            Flexible(child: Text('Sign Out',
                 style: TextStyle(
                     fontFamily: 'Poppins',
                     fontWeight: FontWeight.bold,
                     color: AppColors.error,
-                    fontSize: 17)),
+                    fontSize: 17), overflow: TextOverflow.ellipsis, maxLines: 2)),
           ],
         ),
         content: Text(

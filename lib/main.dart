@@ -8,8 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:Signora/services/incoming_share_service.dart';
 import 'package:Signora/theme/app_colors.dart';
 import 'package:Signora/theme/theme_controller.dart';
+import 'package:Signora/l10n/app_lang.dart';
 import 'package:Signora/services/notification_service.dart';
-import 'package:Signora/services/voice_guide_service.dart';
 import 'package:Signora/messaging/messaging_hub.dart';
 
 void _rebuildAll(Element el) {
@@ -30,10 +30,10 @@ void main() async {
   if (!kIsWeb) FirebaseMessaging.onBackgroundMessage(_fcmBackgroundHandler);
   // Saved theme choice (dark by default).
   await loadThemeMode();
+  // Saved display language (English by default).
+  await loadAppLanguage();
   // Real on-device notifications + FCM server push (permission, reminders, inbox).
   NotificationService.instance.onAppStart();
-  // Accessibility: load the persisted Voice Guidance preference.
-  VoiceGuideService.instance.init();
   // Text shared into the app from WhatsApp etc.
   IncomingShareService.instance.init();
   // Messaging: presence, delivery receipts, unread badges, notifications.
@@ -41,15 +41,26 @@ void main() async {
   runApp(const SignoraApp());
 }
 
+bool _lastUrdu = false;
+
 class SignoraApp extends StatelessWidget {
   const SignoraApp({super.key});
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: urduNotifier,
+      builder: (context, urdu, _) => _buildApp(urdu),
+    );
+  }
+
+  Widget _buildApp(bool urdu) {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeModeNotifier,
       builder: (context, themeMode, _) {
-        final changed = AppColors.dark != (themeMode == ThemeMode.dark);
+        final changed = AppColors.dark != (themeMode == ThemeMode.dark) ||
+            _lastUrdu != urdu;
+        _lastUrdu = urdu;
         AppColors.dark = themeMode == ThemeMode.dark;
         // Colours come from AppColors getters, so repaint every widget.
         if (changed) {

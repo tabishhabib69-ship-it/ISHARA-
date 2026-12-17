@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 
 import '../data/emergency_phrases.dart';
 import '../services/emergency_favorites_service.dart';
-import '../services/voice_guide_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/custom_error_ui.dart';
 import '../widgets/emergency_widgets.dart';
@@ -28,13 +29,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       if (mounted) CustomErrorUI.showSnackBar(context, m, isError: false);
     });
     EmergencyFavoritesService.instance.load();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      VoiceGuideService.instance.speak(
-          'Emergency mode. Choose a category: Medical Emergency, Accident, '
-          'Police Assistance, Personal Safety, or General Help. '
-          'Your saved favorite phrases are listed below the categories. '
-          'Everything works without internet.');
-    });
   }
 
   @override
@@ -63,7 +57,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 Row(
                   children: [
                     IconButton(
-                      tooltip: 'Back',
+                      tooltip: tl('Back'),
                       icon: Icon(Icons.arrow_back_ios_new_rounded,
                           color: fg, size: 22),
                       onPressed: () => Navigator.pop(context),
@@ -245,12 +239,12 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 const Icon(Icons.star_rounded,
                     color: Color(0xFFFFD166), size: 26),
                 const SizedBox(width: 8),
-                Text('My favorite phrases',
+                Flexible(child: Text('My favorite phrases',
                     style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w800,
                         fontFamily: 'Poppins',
-                        color: fg)),
+                        color: fg), overflow: TextOverflow.ellipsis, maxLines: 2)),
               ]),
             ),
             const SizedBox(height: 12),

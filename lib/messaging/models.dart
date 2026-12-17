@@ -245,8 +245,10 @@ class ChatMessage {
   final bool deleted;
   final List<String> deletedFor;
   final bool pending; // local write not yet confirmed by the server
+  final String? signClip; // encoded hand-movement clip (source == 'sign')
 
   const ChatMessage({
+    this.signClip,
     required this.id,
     required this.senderId,
     required this.text,
@@ -271,10 +273,12 @@ class ChatMessage {
       deleted: m['deleted'] == true,
       deletedFor: List<String>.from(m['deletedFor'] ?? const []),
       pending: d.metadata.hasPendingWrites,
+      signClip: m['signClip'] as String?,
     );
   }
 
   bool get fromGesture => source == 'gesture';
+  bool get isSign => source == 'sign' && signClip != null && !deleted;
 
   Receipt receiptIn(Conversation c, String other) {
     if (pending) return Receipt.pending;

@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import '../theme/app_colors.dart';
 import '../widgets/settings_widgets.dart';
 import 'email_support_screen.dart';
@@ -196,7 +198,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
         style: TextStyle(
             fontFamily: 'Poppins', fontSize: 14, color: kSettingsTitle(isDark)),
         decoration: InputDecoration(
-          hintText: 'Search help topics',
+          hintText: tl('Search help topics'),
           hintStyle: TextStyle(
               fontFamily: 'Poppins', color: kSettingsSub(isDark), fontSize: 14),
           prefixIcon: Icon(Icons.search_rounded, color: kSettingsSub(isDark)),

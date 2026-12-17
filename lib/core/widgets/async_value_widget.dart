@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../l10n/text.dart';
 
 /// A smart wrapper that enforces the 4-state pattern for async data:
 /// **Empty**, **Loading**, **Error**, **Success**.

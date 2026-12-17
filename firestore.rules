@@ -218,12 +218,18 @@ service cloud.firestore {
 
         allow create: if isMember() && isParticipant()
           && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt', 'source',
-                                                   'replyTo', 'deleted', 'deletedFor'])
+                                                   'replyTo', 'deleted', 'deletedFor', 'signClip'])
           && request.resource.data.senderId == me()
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 4000
-          && request.resource.data.source in ['text', 'gesture']
+          && request.resource.data.source in ['text', 'gesture', 'sign']
+          // a sign message carries a hand-movement clip (string); others never do
+          && ((request.resource.data.source == 'sign')
+              == request.resource.data.keys().hasAny(['signClip']))
+          && (!request.resource.data.keys().hasAny(['signClip'])
+              || (request.resource.data.signClip is string
+                  && request.resource.data.signClip.size() <= 60000))
           && request.resource.data.deleted == false
           && request.resource.data.deletedFor == []
           && (request.resource.data.replyTo == null || request.resource.data.replyTo is map)
@@ -233,7 +239,7 @@ service cloud.firestore {
         allow update: if isMember() && isParticipant() && (
           // unsend my own message for everyone
           (resource.data.senderId == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'text', 'replyTo'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'text', 'replyTo', 'signClip'])
             && request.resource.data.deleted == true
             && request.resource.data.text == ''
             && request.resource.data.replyTo == null)

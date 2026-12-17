@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter/services.dart';
 import '../services/speech_controller.dart';
 import '../services/text_to_sign_service.dart';
@@ -128,7 +130,7 @@ class _IncomingMessageScreenState extends State<IncomingMessageScreen> {
                     Text('In sign language',
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'Poppins')),
                     const SizedBox(height: 10),
-                    for (final s in _steps) ...[_StepCard(step: s), const SizedBox(height: 12)],
+                    for (final s in _steps) ...[SignStepCard(step: s), const SizedBox(height: 12)],
                   ],
                 ],
               ),
@@ -146,8 +148,8 @@ class _IncomingMessageScreenState extends State<IncomingMessageScreen> {
             icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textDark, size: 20),
             onPressed: () => Navigator.maybePop(context),
           ),
-          Text('Incoming message',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'Poppins')),
+          Flexible(child: Text('Incoming message',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark, fontFamily: 'Poppins'), overflow: TextOverflow.ellipsis, maxLines: 2)),
         ]),
       );
 
@@ -165,7 +167,7 @@ class _IncomingMessageScreenState extends State<IncomingMessageScreen> {
           style: TextStyle(fontSize: 20, color: AppColors.textDark, height: 1.4, fontFamily: 'Poppins'),
           cursorColor: AppColors.primary,
           decoration: InputDecoration(
-            hintText: 'In WhatsApp: press and hold a message, tap Copy.\nThen tap "Paste copied message" below.',
+            hintText: tl('In WhatsApp: press and hold a message, tap Copy.\nThen tap "Paste copied message" below.'),
             hintStyle: TextStyle(color: AppColors.textLight, fontSize: 14, fontFamily: 'Poppins'),
             border: InputBorder.none,
             contentPadding: EdgeInsets.all(16),
@@ -198,7 +200,7 @@ class _IncomingMessageScreenState extends State<IncomingMessageScreen> {
             ),
             const SizedBox(width: 4),
             IconButton.filledTonal(
-              tooltip: 'Reply with signs',
+              tooltip: tl('Reply with signs'),
               icon: const Icon(Icons.reply_rounded),
               onPressed: _reply,
             ),
@@ -214,8 +216,10 @@ class _IncomingMessageScreenState extends State<IncomingMessageScreen> {
       );
 }
 
-class _StepCard extends StatelessWidget {
-  const _StepCard({required this.step});
+/// One word of a message shown as a sign (animated hand, or fingerspelling).
+/// Public so the chat can show the same cards.
+class SignStepCard extends StatelessWidget {
+  const SignStepCard({super.key, required this.step});
   final SignStep step;
 
   @override
@@ -247,8 +251,8 @@ class _StepCard extends StatelessWidget {
 
   Widget _spellBody(FingerSpellStep s) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text(s.text,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textDark, fontFamily: 'Poppins')),
+          Flexible(child: Text(s.text,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textDark, fontFamily: 'Poppins'), overflow: TextOverflow.ellipsis, maxLines: 2)),
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

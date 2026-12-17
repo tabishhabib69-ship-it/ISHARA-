@@ -1,8 +1,11 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../messaging/widgets/signs_sheet.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass.dart';
 import '../widgets/custom_error_ui.dart';
@@ -37,6 +40,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool _listening = false;
   String _partial = '';
   bool _urdu = false; // language of the hearing person's speech
+  // Show what the hearing person said as signs right away, for a Deaf person
+  // who cannot read the text.
+  bool _autoSigns = true;
 
   @override
   void initState() {
@@ -158,6 +164,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
       _partial = '';
     });
     _add(text, false);
+    if (_autoSigns && text.trim().isNotEmpty && mounted) {
+      showSignsSheet(context, text.trim());
+    }
   }
 
   // ─── UI ───────────────────────────────────────────────────────────────────
@@ -194,6 +203,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
           ),
           Expanded(
             child: Text('Conversation',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
@@ -202,7 +213,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           ),
           if (_messages.isNotEmpty)
             IconButton(
-              tooltip: 'Clear chat',
+              tooltip: tl('Clear chat'),
               icon: Icon(Icons.delete_outline_rounded, color: titleColor),
               onPressed: () => setState(_messages.clear),
             ),
@@ -223,9 +234,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   size: 56, color: AppColors.primary.withValues(alpha: 0.35)),
               const SizedBox(height: 14),
               Text(
-                'Hearing person: tap the mic and speak.\n'
-                'Deaf person: sign to the camera or type.\n'
-                'Each message appears here and is spoken aloud.',
+                'Hearing person: tap the mic and speak. The words also\n'
+                'appear as signs, so a Deaf person who cannot read can follow.\n'
+                'Deaf person: sign to the camera or type; it is spoken aloud.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 13,
@@ -251,13 +262,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
         }
         final m = _messages[i];
         return _bubble(m.text, m.fromDeaf, isDark,
-            onTap: () => _speak(m.text));
+            onTap: () => _speak(m.text),
+            onSigns: m.fromDeaf ? null : () => showSignsSheet(context, m.text));
       },
     );
   }
 
   Widget _bubble(String text, bool fromDeaf, bool isDark,
-      {bool faded = false, VoidCallback? onTap}) {
+      {bool faded = false, VoidCallback? onTap, VoidCallback? onSigns}) {
     final bg = fromDeaf
         ? AppColors.primary
         : (isDark ? const Color(0xFF293044) : Colors.white);
@@ -305,6 +317,29 @@ class _ConversationScreenState extends State<ConversationScreen> {
                       fontWeight: FontWeight.w600,
                       fontFamily: 'Poppins',
                       color: fg)),
+              if (onSigns != null) ...[
+                const SizedBox(height: 6),
+                InkWell(
+                  onTap: onSigns,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.sign_language_rounded,
+                          size: 18, color: AppColors.secondary),
+                      const SizedBox(width: 4),
+                      Text('Show signs',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: 'Poppins',
+                              color: isDark
+                                  ? AppColors.secondary
+                                  : AppColors.primary)),
+                    ]),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -334,7 +369,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   onSubmitted: (_) => _sendTyped(),
                   style: const TextStyle(fontFamily: 'Poppins', fontSize: 14),
                   decoration: InputDecoration(
-                    hintText: 'Deaf person: type a message…',
+                    hintText: tl('Deaf person: type a message…'),
                     hintStyle: const TextStyle(
                         fontFamily: 'Poppins', fontSize: 13),
                     filled: true,
@@ -352,44 +387,58 @@ class _ConversationScreenState extends State<ConversationScreen> {
               const SizedBox(width: 8),
               _roundBtn(Icons.front_hand_rounded, AppColors.secondary,
                   _signToText,
-                  tooltip: 'Sign with camera'),
+                  tooltip: tl('Sign with camera')),
             ],
           ),
           const SizedBox(height: 12),
           // Hearing side: language + mic
-          Row(
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               _langChip('English', !_urdu, () => setState(() => _urdu = false)),
-              const SizedBox(width: 8),
               _langChip('اردو', _urdu, () => setState(() => _urdu = true)),
-              const Spacer(),
-              GestureDetector(
-                onTap: _toggleListen,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: _listening ? AppColors.error : AppColors.primary,
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(_listening ? Icons.stop_rounded : Icons.mic_rounded,
-                          color: Colors.white, size: 22),
-                      const SizedBox(width: 8),
-                      Text(_listening ? 'Stop' : 'Hearing: Speak',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontFamily: 'Poppins',
-                              fontSize: 14)),
-                    ],
-                  ),
-                ),
+              Tooltip(
+                message: _autoSigns
+                    ? 'Signs show automatically'
+                    : 'Tap to show signs automatically',
+                child: _langChip('✋ Auto', _autoSigns,
+                    () => setState(() => _autoSigns = !_autoSigns)),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: _toggleListen,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                color: _listening ? AppColors.error : AppColors.primary,
+                borderRadius: BorderRadius.circular(30),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(_listening ? Icons.stop_rounded : Icons.mic_rounded,
+                      color: Colors.white, size: 22),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                        _listening ? 'Stop' : 'Hearing person: Speak',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: 'Poppins',
+                            fontSize: 14)),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

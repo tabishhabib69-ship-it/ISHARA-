@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../l10n/app_lang.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass.dart';
 import '../services/tflite_service.dart';
@@ -131,7 +133,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Sign Language",
+                    tr('Sign Language', 'اشاروں کی زبان'),
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
@@ -140,7 +142,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                     ),
                   ),
                   Text(
-                    "Learn at your own pace",
+                    tr('Learn at your own pace', 'اپنی رفتار سے سیکھیں'),
                     style: TextStyle(
                       fontSize: 11,
                       color: isDark ? Colors.white54 : AppColors.textLight,
@@ -197,10 +199,10 @@ class _SignLanguagePageState extends State<SignLanguagePage>
             fontFamily: 'Poppins',
             fontSize: 13,
           ),
-          tabs: const [
-            Tab(text: 'Alphabets'),
-            Tab(text: 'Numbers'),
-            Tab(text: 'Words'),
+          tabs: [
+            Tab(text: tr('Alphabets', 'حروف')),
+            Tab(text: tr('Numbers', 'اعداد')),
+            Tab(text: tr('Words', 'الفاظ')),
           ],
         ),
       ),
@@ -233,18 +235,18 @@ class _SignLanguagePageState extends State<SignLanguagePage>
               gradient: AppColors.heroGradient,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Row(children: [
-              Icon(Icons.route_rounded, color: Colors.white),
-              SizedBox(width: 12),
+            child: Row(children: [
+              const Icon(Icons.route_rounded, color: Colors.white),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text('My Learning Path',
+                child: Text(tr('My Learning Path', 'میرا سیکھنے کا راستہ'),
                     style: TextStyle(
                         color: Colors.white,
                         fontFamily: 'Poppins',
                         fontWeight: FontWeight.w600,
                         fontSize: 13)),
               ),
-              Icon(Icons.chevron_right_rounded, color: Colors.white),
+              const Icon(Icons.chevron_right_rounded, color: Colors.white),
             ]),
           ),
         ),
@@ -274,7 +276,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildProgressCard(isDark, letters.length, learned),
-          _sectionTitle(isDark, isPSL ? "حروف تہجی" : "Alphabet"),
+          _sectionTitle(isDark, tr('Alphabet', 'حروف تہجی')),
           _buildSignGrid(
             isDark: isDark,
             items: letters,
@@ -296,7 +298,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildProgressCard(isDark, _numbers.length, learned),
-          _sectionTitle(isDark, "Numbers"),
+          _sectionTitle(isDark, tr('Numbers', 'اعداد')),
           _buildSignGrid(
             isDark: isDark,
             items: _numbers,
@@ -332,7 +334,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Your Progress",
+                  tr('Your Progress', 'آپ کی پیش رفت'),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -342,7 +344,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  "$learned of $total completed",
+                  tr('$learned of $total completed', '$total میں سے $learned مکمل'),
                   style: TextStyle(
                     fontSize: 12,
                     color: isDark ? Colors.white54 : AppColors.textLight,
@@ -598,6 +600,32 @@ class _SignLanguagePageState extends State<SignLanguagePage>
     );
   }
 
+  static const _phraseNamesUr = {
+    'Hello': 'ہیلو',
+    'Thank You': 'شکریہ',
+    'Please': 'براہ کرم',
+    'Sorry': 'معذرت',
+    'Help': 'مدد',
+    'Help!': 'مدد!',
+    'Stop': 'رکو',
+    'Doctor': 'ڈاکٹر',
+    'Police': 'پولیس',
+    'Fire': 'آگ',
+  };
+
+  static const _phraseStepsUr = {
+    'Hello': 'ایک سیدھا ہاتھ، انگلیاں جوڑ کر، ماتھے کی ایک طرف رکھیں۔ پھر اسے سر سے باہر کی طرف ہٹائیں، جیسے ہلکا سا سلام کر رہے ہوں۔',
+    'Thank You': 'سیدھے ہاتھ کی انگلیوں کے سرے ٹھوڑی سے لگائیں، پھر ہاتھ کو سامنے والے کی طرف آگے اور ذرا نیچے لے جائیں۔',
+    'Please': 'سیدھا ہاتھ سینے کے بیچ میں رکھیں اور اسے چھوٹے دائرے میں گھمائیں۔',
+    'Sorry': 'انگوٹھا ایک طرف رکھ کر مٹھی بنائیں اور سینے کے بیچ میں دائرے میں رگڑیں۔',
+    'Help': 'انگوٹھا اوپر کر کے مٹھی بنائیں، اسے دوسرے ہاتھ کی سیدھی ہتھیلی پر رکھیں، پھر دونوں ہاتھ ایک ساتھ اوپر اٹھائیں۔',
+    'Help!': 'انگوٹھا اوپر کر کے مٹھی بنائیں، اسے دوسرے ہاتھ کی سیدھی ہتھیلی پر رکھیں، پھر دونوں ہاتھ ایک ساتھ اوپر اٹھائیں — ہنگامی صورت دکھانے کے لیے اسے تیزی سے دہرائیں۔',
+    'Stop': 'ایک ہاتھ سیدھا، ہتھیلی اوپر رکھیں۔ دوسرے سیدھے ہاتھ کا کنارہ اس پر تیزی سے نیچے لائیں، جیسے چوٹ مار رہے ہوں۔',
+    'Doctor': 'اپنی انگلیوں کے سرے دوسری کلائی کے اندرونی حصے پر، جہاں نبض دیکھتے ہیں، دو بار تھپتھپائیں۔',
+    'Police': 'ہاتھ سے "C" کی شکل بنائیں اور اسے سینے کے بائیں طرف، جہاں بیج لگایا جاتا ہے، تھپتھپائیں۔',
+    'Fire': 'دونوں ہاتھ سامنے رکھیں، ہتھیلیاں اوپر اور انگلیاں کھلی ہوئی۔ انگلیاں ہلاتے ہوئے ہاتھ اوپر اٹھائیں، جیسے شعلے اٹھ رہے ہوں۔',
+  };
+
   // How to make each featured ASL sign, shown in its dialog.
   static const _phraseSteps = {
     'Hello': 'Hold a flat hand, fingers together, at the side of your forehead. Move it outward, away from your head, like a small salute.',
@@ -662,7 +690,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
           child: Row(
             children: [
               Text(
-                "Featured Signs",
+                tr('Featured Signs', 'نمایاں اشارے'),
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -677,8 +705,8 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                   color: AppColors.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text(
-                  "TUTORIALS",
+                child: Text(
+                  tr('TUTORIALS', 'سبق'),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
@@ -696,9 +724,9 @@ class _SignLanguagePageState extends State<SignLanguagePage>
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
           child: Row(
             children: [
-              _featuredTabChip('Common Phrases', 0, isDark),
+              _featuredTabChip(tr('Common Phrases', 'عام جملے'), 0, isDark),
               const SizedBox(width: 10),
-              _featuredTabChip('Emergency', 1, isDark),
+              _featuredTabChip(tr('Emergency', 'ایمرجنسی'), 1, isDark),
             ],
           ),
         ),
@@ -755,8 +783,10 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                           borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
                         ),
                         child: Text(
-                          label,
+                          tr(label, _phraseNamesUr[label] ?? label),
                           textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
@@ -848,7 +878,8 @@ class _SignLanguagePageState extends State<SignLanguagePage>
             ),
             const SizedBox(height: 16),
             Text(
-              item['label'] as String,
+              tr(item['label'] as String,
+                  _phraseNamesUr[item['label']] ?? item['label'] as String),
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : AppColors.darkBlue, fontFamily: 'Poppins'),
             ),
             const SizedBox(height: 12),
@@ -862,7 +893,10 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _phraseSteps[item['label']] ?? '',
+                      (isUrdu
+                              ? _phraseStepsUr[item['label']]
+                              : _phraseSteps[item['label']]) ??
+                          '',
                       style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : AppColors.textMedium, fontFamily: 'Poppins', height: 1.5),
                     ),
                   ),
@@ -873,7 +907,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
             TextButton.icon(
               onPressed: () => _speakPhrase(item['label'] as String),
               icon: Icon(Icons.volume_up_rounded, color: color),
-              label: Text('Speak "${item['label']}"',
+              label: Text(tr('Speak "${item['label']}"', 'سنیں "${_phraseNamesUr[item['label']] ?? item['label']}"'),
                   style: TextStyle(color: color, fontWeight: FontWeight.w600, fontFamily: 'Poppins')),
             ),
           ],
@@ -892,7 +926,7 @@ class _SignLanguagePageState extends State<SignLanguagePage>
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
                 onPressed: () => Navigator.pop(context),
-                child: const Text("Got it", style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold)),
+                child: Text(tr("Got it", "ٹھیک ہے"), style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold)),
               ),
             ),
           ),

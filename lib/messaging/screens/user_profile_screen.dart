@@ -1,7 +1,9 @@
+import '../../l10n/app_lang.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../l10n/text.dart';
 
 import '../../theme/app_colors.dart';
 import '../../widgets/custom_error_ui.dart';
@@ -174,7 +176,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       actions: [
         if (_isMe)
           IconButton(
-            tooltip: 'Edit profile',
+            tooltip: tl('Edit profile'),
             icon: Icon(Icons.edit_rounded, color: titleColor(isDark)),
             onPressed: () => Navigator.push(
                 context,
@@ -183,7 +185,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           )
         else if (_profile != null || _iBlocked)
           PopupMenuButton<String>(
-            tooltip: 'More options',
+            tooltip: tl('More options'),
             icon: Icon(Icons.more_vert_rounded, color: titleColor(isDark)),
             onSelected: _menu,
             itemBuilder: (_) => [
@@ -388,8 +390,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           const Icon(Icons.verified_rounded,
               size: 16, color: AppColors.secondary),
           const SizedBox(width: 6),
-          Text('Connected — you can message each other',
-              style: poppins(12.5, color: subColor(isDark))),
+          Flexible(child: Text('Connected — you can message each other',
+              style: poppins(12.5, color: subColor(isDark)), overflow: TextOverflow.ellipsis, maxLines: 2)),
         ]),
       ] else if (status == ConnectionStatus.none) ...[
         const SizedBox(height: 10),

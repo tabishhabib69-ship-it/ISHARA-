@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_colors.dart';
 
@@ -144,7 +145,7 @@ class _RateAppScreenState extends State<RateAppScreen> {
                 fontSize: 19,
                 fontFamily: 'Poppins')),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(28, 24, 28, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 
 import '../data/emergency_phrases.dart';
 import '../services/emergency_favorites_service.dart';
-import '../services/voice_guide_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/custom_error_ui.dart';
 import '../widgets/emergency_widgets.dart';
@@ -28,11 +29,6 @@ class _EmergencyCategoryScreenState extends State<EmergencyCategoryScreen> {
       if (mounted) CustomErrorUI.showSnackBar(context, m, isError: false);
     });
     EmergencyFavoritesService.instance.load();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      VoiceGuideService.instance.speak(
-          '${widget.category.en}. ${widget.category.phrases.length} phrases. '
-          'Each phrase has Speak, Copy, Share, Full screen and Save buttons.');
-    });
   }
 
   @override
@@ -61,7 +57,7 @@ class _EmergencyCategoryScreenState extends State<EmergencyCategoryScreen> {
                 Row(
                   children: [
                     IconButton(
-                      tooltip: 'Back',
+                      tooltip: tl('Back'),
                       icon: Icon(Icons.arrow_back_ios_new_rounded,
                           color: fg, size: 22),
                       onPressed: () => Navigator.pop(context),

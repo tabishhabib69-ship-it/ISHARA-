@@ -91,6 +91,7 @@ class ChatRepository {
     required String text,
     String source = 'text',
     ReplyRef? replyTo,
+    Map<String, dynamic>? extra,
   }) async {
     final me = _me;
     final clean = text.trim();
@@ -108,6 +109,7 @@ class ChatRepository {
       'replyTo': replyTo?.toMap(),
       'deleted': false,
       'deletedFor': <String>[],
+      if (extra != null) ...extra,
     });
     batch.update(_convs.doc(convId), {
       'lastMessage': {
@@ -127,6 +129,24 @@ class ChatRepository {
     // shows a clock icon until then.
     await batch.commit();
   }
+
+  /// Send a recorded sign (hand movement) as a message. [clip] is the string
+  /// from SignClip.encode(); it travels inside the message document, so no
+  /// file storage is needed.
+  Future<void> sendSignClip({
+    required String convId,
+    required String other,
+    required String clip,
+    ReplyRef? replyTo,
+  }) =>
+      sendMessage(
+        convId: convId,
+        other: other,
+        text: '✋ Sign message',
+        source: 'sign',
+        replyTo: replyTo,
+        extra: {'signClip': clip},
+      );
 
   /// I opened the chat: everything from the other person is now read.
   Future<void> markRead(String convId) => _convs.doc(convId).update({
@@ -166,6 +186,7 @@ class ChatRepository {
       'deleted': true,
       'text': '',
       'replyTo': null,
+      if (message.signClip != null) 'signClip': FieldValue.delete(),
     });
     if (conv.lastMessage?.messageId == message.id) {
       try {

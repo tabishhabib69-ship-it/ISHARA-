@@ -1,7 +1,9 @@
+import '../../l10n/app_lang.dart';
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../l10n/text.dart';
 
 import '../../theme/app_colors.dart';
 import '../../widgets/glass.dart';
@@ -184,7 +186,7 @@ class MessagingScaffold extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(4, 6, 8, 6),
               child: Row(children: [
                 IconButton(
-                  tooltip: 'Back',
+                  tooltip: tl('Back'),
                   icon: Icon(Icons.arrow_back_ios_new_rounded,
                       color: tc, size: 20),
                   onPressed: () => Navigator.maybePop(context),
@@ -476,7 +478,7 @@ class SearchField extends StatelessWidget {
             builder: (_, v, __) => v.text.isEmpty
                 ? const SizedBox.shrink()
                 : IconButton(
-                    tooltip: 'Clear search',
+                    tooltip: tl('Clear search'),
                     icon: Icon(Icons.close_rounded, color: subColor(isDark)),
                     onPressed: () {
                       controller.clear();

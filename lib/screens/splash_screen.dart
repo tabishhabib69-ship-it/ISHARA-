@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'onboarding_screen.dart';
 import '../theme/app_colors.dart';
@@ -218,7 +219,9 @@ class _SplashScreenState extends State<SplashScreen>
                   position: _taglineSlide,
                   child: FadeTransition(
                     opacity: _taglineOpacity,
-                    child: Column(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
                       children: [
                         ShaderMask(
                           shaderCallback: (bounds) => const LinearGradient(
@@ -259,6 +262,7 @@ class _SplashScreenState extends State<SplashScreen>
                           ),
                         ),
                       ],
+                    ),
                     ),
                   ),
                 ),

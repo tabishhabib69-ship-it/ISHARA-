@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import '../theme/app_colors.dart';
 
 class CustomErrorUI {
@@ -77,14 +79,13 @@ class CustomErrorUI {
           children: [
             const Icon(Icons.warning_amber_rounded, color: AppColors.error),
             const SizedBox(width: 10),
-            Text(
+            Flexible(child: Text(
               title,
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontWeight: FontWeight.bold,
                 color: AppColors.textDark,
-              ),
-            ),
+              ), overflow: TextOverflow.ellipsis, maxLines: 2)),
           ],
         ),
         content: Text(
@@ -234,7 +235,7 @@ class CustomErrorUI {
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded, size: 20),
               color: AppColors.primary,
-              tooltip: 'Retry',
+              tooltip: tl('Retry'),
               constraints: const BoxConstraints(),
               padding: const EdgeInsets.all(6),
             ),

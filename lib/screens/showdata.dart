@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ShowData extends StatelessWidget {

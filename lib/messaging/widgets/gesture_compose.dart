@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../l10n/text.dart';
 
 import '../../screens/camera_translate_screen.dart';
 import '../../theme/app_colors.dart';
@@ -149,11 +151,11 @@ class _GesturePreviewState extends State<_GesturePreview> {
                   onChanged: (_) => setState(() {}),
                   style: poppins(20,
                       weight: FontWeight.w700, color: tc, height: 1.4),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     border: InputBorder.none,
                     counterText: '',
-                    contentPadding: EdgeInsets.all(16),
-                    hintText: 'Recognised text appears here',
+                    contentPadding: const EdgeInsets.all(16),
+                    hintText: tl('Recognised text appears here'),
                   ),
                 ),
               ),

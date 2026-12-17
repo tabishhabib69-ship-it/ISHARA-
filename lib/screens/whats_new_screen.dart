@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import '../theme/app_colors.dart';
 import '../widgets/settings_widgets.dart';
 
@@ -102,6 +103,7 @@ class WhatsNewScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.auto_awesome_rounded,
                           color: Colors.white, size: 11),

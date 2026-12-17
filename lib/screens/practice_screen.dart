@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -264,12 +265,17 @@ class _PracticeScreenState extends State<PracticeScreen> {
                                 color: sub,
                                 fontFamily: 'Poppins',
                                 fontSize: 12)),
-                        Text(widget.target,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(widget.target,
+                            maxLines: 1,
                             style: TextStyle(
                                 color: fg,
                                 fontFamily: 'Poppins',
                                 fontWeight: FontWeight.w800,
                                 fontSize: 40)),
+                        ),
                       ],
                     ),
                   ),

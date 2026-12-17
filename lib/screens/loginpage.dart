@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:Signora/screens/uihelper.dart';
@@ -327,13 +328,12 @@ class _loginpageState extends State<loginpage> {
                             SvgPicture.string(_kGoogleGSvg,
                                 width: 22, height: 22),
                             const SizedBox(width: 10),
-                            Text(
+                            Flexible(child: Text(
                               "Continue with Google",
                               style: TextStyle(
                                   color: AppColors.textDark,
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 14),
-                            ),
+                                  fontSize: 14), overflow: TextOverflow.ellipsis, maxLines: 2)),
                           ],
                         ),
                 ),
@@ -376,8 +376,8 @@ class _loginpageState extends State<loginpage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text("Don't have an account? ",
-                        style: TextStyle(color: AppColors.textLight)),
+                    Flexible(child: Text("Don't have an account? ",
+                        style: TextStyle(color: AppColors.textLight), overflow: TextOverflow.ellipsis, maxLines: 2)),
                     GestureDetector(
                       onTap: () => Navigator.push(
                           context,

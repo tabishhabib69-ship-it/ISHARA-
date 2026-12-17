@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter/services.dart';
 import '../services/instagram_service.dart';
 import '../services/whatsapp_service.dart';

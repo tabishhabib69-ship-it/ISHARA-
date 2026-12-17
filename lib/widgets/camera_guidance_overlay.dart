@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 
 import '../services/camera_guidance.dart';
 
@@ -72,7 +74,7 @@ class _CameraGuidanceOverlayState extends State<CameraGuidanceOverlay> {
                         fontSize: 12)),
               ),
               IconButton(
-                tooltip: 'Dismiss guidance',
+                tooltip: tl('Dismiss guidance'),
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),

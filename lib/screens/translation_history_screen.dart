@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -312,7 +314,7 @@ class _TranslationHistoryScreenState extends State<TranslationHistoryScreen> {
             fontSize: 14,
           ),
           decoration: InputDecoration(
-            hintText: 'Search translations...',
+            hintText: tl('Search translations...'),
             hintStyle: TextStyle(
               color: isDark ? Colors.white38 : Colors.grey.shade400,
               fontFamily: 'Poppins',
@@ -930,9 +932,9 @@ class _FilterSheetState extends State<_FilterSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Filter History',
+              Flexible(child: Text('Filter History',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold,
-                      color: textColor, fontFamily: 'Poppins')),
+                      color: textColor, fontFamily: 'Poppins'), overflow: TextOverflow.ellipsis, maxLines: 2)),
               GestureDetector(
                 onTap: () => setState(() {
                   fromDate = null;
@@ -1032,8 +1034,8 @@ class _FilterSheetState extends State<_FilterSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(value,
-                    style: TextStyle(fontSize: 13, color: textColor, fontFamily: 'Poppins')),
+                Flexible(child: Text(value,
+                    style: TextStyle(fontSize: 13, color: textColor, fontFamily: 'Poppins'), overflow: TextOverflow.ellipsis, maxLines: 2)),
                 Icon(Icons.calendar_today_outlined, size: 16,
                     color: widget.isDark ? Colors.white38 : Colors.grey),
               ],

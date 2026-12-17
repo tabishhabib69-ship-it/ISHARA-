@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import '../widgets/auth_wrapper.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -203,8 +204,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   Widget _buildPage(_OnboardingData data, Size size) {
-    return Padding(
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+      physics: const ClampingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(32, 60, 32, 120),
+      child: ConstrainedBox(
+      constraints: BoxConstraints(
+          minHeight: (box.maxHeight - 180).clamp(0.0, double.infinity)),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -268,6 +274,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             ),
           ),
         ],
+      ),
+      ),
       ),
     );
   }

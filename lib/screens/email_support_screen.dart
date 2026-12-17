@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_colors.dart';
@@ -122,10 +123,12 @@ class _EmailSupportScreenState extends State<EmailSupportScreen> {
                   color: AppColors.primary),
             ),
             const SizedBox(width: 14),
-            Column(
+            Expanded(
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(_supportEmail,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontFamily: 'Poppins',
                         fontWeight: FontWeight.w700,
@@ -138,7 +141,8 @@ class _EmailSupportScreenState extends State<EmailSupportScreen> {
                         color: kSettingsSub(isDark))),
               ],
             ),
-            const Spacer(),
+            ),
+            const SizedBox(width: 8),
             Icon(Icons.copy_rounded, size: 18, color: kSettingsSub(isDark)),
           ],
         ),

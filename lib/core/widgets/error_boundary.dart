@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../l10n/text.dart';
 import '../services/logger_service.dart';
 
 /// Widget-level error isolation boundary.

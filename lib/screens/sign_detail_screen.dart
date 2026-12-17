@@ -1,7 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import '../services/tflite_service.dart';
 import '../theme/app_colors.dart';
+import '../l10n/app_lang.dart';
 import '../learning/curriculum.dart';
+import '../learning/sign_aids.dart';
 import '../learning/learning_progress_service.dart';
 import 'practice_screen.dart';
 
@@ -39,12 +42,19 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
   late int _index;
   late Set<String> _learned;
 
-  static const _tips = [
+  static const _tipsEn = [
     'Hold your hand at chest height and keep fingers clearly visible.',
     'Face your palm toward the viewer for best recognition.',
     'Keep your wrist relaxed — tension changes the shape of the sign.',
     'Practice in front of a mirror to compare with the reference image.',
     'Repeat the sign slowly several times before speeding up.',
+  ];
+  static const _tipsUr = [
+    'اپنا ہاتھ سینے کی اونچائی پر رکھیں اور انگلیاں صاف نظر آنے دیں۔',
+    'بہتر پہچان کے لیے ہتھیلی کا رخ سامنے والے کی طرف رکھیں۔',
+    'کلائی ڈھیلی رکھیں — کھنچاؤ سے اشارے کی شکل بدل جاتی ہے۔',
+    'آئینے کے سامنے مشق کریں اور تصویر سے ملا کر دیکھیں۔',
+    'پہلے اشارہ آہستہ کئی بار دہرائیں، پھر رفتار بڑھائیں۔',
   ];
 
   @override
@@ -70,7 +80,8 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
 
   String get _tip {
     final code = _current.label.codeUnitAt(0);
-    return _tips[code % _tips.length];
+    final tips = isUrdu ? _tipsUr : _tipsEn;
+    return tips[code % tips.length];
   }
 
   void _go(int delta) {
@@ -119,7 +130,13 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
                         _buildSignRow(),
                         const SizedBox(height: 24),
                         _buildLabelPill(),
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 20),
+                        LetterAidCard(
+                          key: ValueKey('aid_${_current.label}'),
+                          label: _current.label,
+                          isPsl: widget.language == SignLanguage.psl,
+                        ),
+                        const SizedBox(height: 20),
                         _buildTipCard(),
                         const SizedBox(height: 28),
                         if (widget.language != null) ...[
@@ -153,8 +170,8 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
           const Spacer(),
           Column(
             children: [
-              const Text(
-                'Learn to Sign',
+              Text(
+                tr('Learn to Sign', 'اشارے سیکھیں'),
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 17,
@@ -163,7 +180,8 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
                 ),
               ),
               Text(
-                '${_index + 1} of ${widget.signs.length}',
+                tr('${_index + 1} of ${widget.signs.length}',
+                    '${_index + 1} / ${widget.signs.length}'),
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.7),
                   fontSize: 11,
@@ -311,8 +329,8 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Practice Tip',
+                  Text(
+                    tr('Practice Tip', 'مشق کا مشورہ'),
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -364,13 +382,13 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.videocam_rounded, color: AppColors.primary, size: 22),
-            SizedBox(width: 10),
+            const Icon(Icons.videocam_rounded, color: AppColors.primary, size: 22),
+            const SizedBox(width: 10),
             Text(
-              'Practice with camera',
+              tr('Practice with camera', 'کیمرے سے مشق کریں'),
               style: TextStyle(
                 color: AppColors.primary,
                 fontWeight: FontWeight.bold,
@@ -425,7 +443,9 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
             ),
             const SizedBox(width: 10),
             Text(
-              learned ? 'Learned!' : 'Mark as Learned',
+              learned
+                  ? tr('Learned!', 'سیکھ لیا!')
+                  : tr('Mark as Learned', 'سیکھا ہوا نشان زد کریں'),
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
@@ -445,14 +465,14 @@ class _FallbackHand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.pan_tool_rounded, size: 80, color: Colors.white54),
-        SizedBox(height: 12),
+        const Icon(Icons.pan_tool_rounded, size: 80, color: Colors.white54),
+        const SizedBox(height: 12),
         Text(
-          'Image not available',
-          style: TextStyle(color: Colors.white54, fontSize: 12, fontFamily: 'Poppins'),
+          tr('Image not available', 'تصویر دستیاب نہیں'),
+          style: const TextStyle(color: Colors.white54, fontSize: 12, fontFamily: 'Poppins'),
         ),
       ],
     );

@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import '../theme/app_colors.dart';
 import '../widgets/settings_widgets.dart';
 import '../widgets/custom_error_ui.dart';
@@ -73,7 +75,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
               fontSize: 15,
               color: kSettingsTitle(isDark)),
           decoration: InputDecoration(
-            hintText: 'What happened, and what did you expect?',
+            hintText: tl('What happened, and what did you expect?'),
             hintStyle: TextStyle(
                 fontFamily: 'Poppins', color: kSettingsSub(isDark), fontSize: 14),
             filled: true,
@@ -160,12 +162,12 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
             Icon(Icons.attach_file_rounded,
                 size: 18, color: kSettingsTitle(isDark)),
             const SizedBox(width: 8),
-            Text('Attach screenshot or video',
+            Flexible(child: Text('Attach screenshot or video',
                 style: TextStyle(
                     fontFamily: 'Poppins',
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
-                    color: kSettingsTitle(isDark))),
+                    color: kSettingsTitle(isDark)), overflow: TextOverflow.ellipsis, maxLines: 2)),
           ],
         ),
       ),

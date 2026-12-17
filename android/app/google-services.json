@@ -1,41 +1,41 @@
 {
   "project_info": {
-    "project_number": "202400172268",
-    "project_id": "signora-750d8",
-    "storage_bucket": "signora-750d8.firebasestorage.app"
+    "project_number": "457301629647",
+    "project_id": "ishara-e7708",
+    "storage_bucket": "ishara-e7708.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:202400172268:android:ec699d46ebe061b802bdc9",
+        "mobilesdk_app_id": "1:457301629647:android:83c23620407bba87a635ba",
         "android_client_info": {
           "package_name": "com.example.signora"
         }
       },
       "oauth_client": [
         {
-          "client_id": "202400172268-hikpv9ankpdsp7vshak6minmi40av968.apps.googleusercontent.com",
+          "client_id": "457301629647-v7jeuair9lmovn8945696t18998bca8p.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.example.signora",
-            "certificate_hash": "9bba391e1bbb962ababa617ffeaa9db8851b9d70"
+            "certificate_hash": "8350ca5c0974cf4bd94ddfc4527ebe607eda512d"
           }
         },
         {
-          "client_id": "202400172268-o0liaegfuvo3fni5jt17tiiluidm9cqe.apps.googleusercontent.com",
+          "client_id": "457301629647-h95htgq002vs90n8qs5sb3kfol5q8eif.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyAvoZvnzgjOsWVofnBCrgXmTTgtHoJHMD8"
+          "current_key": "AIzaSyAx20IDNvAcBpik3nFMg-Ub3wbA9CUTvPQ"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "202400172268-o0liaegfuvo3fni5jt17tiiluidm9cqe.apps.googleusercontent.com",
+              "client_id": "457301629647-h95htgq002vs90n8qs5sb3kfol5q8eif.apps.googleusercontent.com",
               "client_type": 3
             }
           ]

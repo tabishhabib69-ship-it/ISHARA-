@@ -21,6 +21,16 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 
+// AGP 9 enforces AAR metadata: raise compileSdk of old plugins that hard-code a low value.
+subprojects {
+    afterEvaluate {
+        (extensions.findByName("android") as? com.android.build.api.dsl.LibraryExtension)?.let { lib ->
+            val current = lib.compileSdk ?: 0
+            if (current < 36) lib.compileSdk = 36
+        }
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(":app")
 }

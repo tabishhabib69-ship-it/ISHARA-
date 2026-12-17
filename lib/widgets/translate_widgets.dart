@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
 import 'custom_error_ui.dart';
@@ -71,7 +72,7 @@ class TranslateMiniControl extends StatelessWidget {
           children: [
             Icon(icon, size: 16),
             const SizedBox(width: 5),
-            Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Poppins')),
+            Flexible(child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Poppins'), overflow: TextOverflow.ellipsis, maxLines: 2)),
           ],
         ),
       );
@@ -94,15 +95,14 @@ void showAlreadySavedDialog(BuildContext context) {
           child: const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 22),
         ),
         const SizedBox(width: 12),
-        Text(
+        Flexible(child: Text(
           'Already Saved',
           style: TextStyle(
             fontFamily: 'Poppins',
             fontWeight: FontWeight.bold,
             fontSize: 16,
             color: isDark ? Colors.white : const Color(0xFF141B2E),
-          ),
-        ),
+          ), overflow: TextOverflow.ellipsis, maxLines: 2)),
       ]),
       content: Text(
         'This translation has already been saved to your history. Keep signing to add more!',

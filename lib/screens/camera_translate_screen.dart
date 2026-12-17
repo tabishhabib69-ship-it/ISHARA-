@@ -2,7 +2,8 @@ import '../services/camera_guidance.dart';
 import '../widgets/camera_guidance_overlay.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter/services.dart';
 import 'package:camera/camera.dart';
 
@@ -18,12 +19,12 @@ import '../services/translate_language.dart';
 import '../widgets/whatsapp_send_sheet.dart';
 import '../messaging/screens/select_recipient_screen.dart';
 import '../services/sentence_service.dart';
+import 'ai_sign_screen.dart';
 import '../services/word_recognizer.dart';
 import '../services/tflite_service.dart';
 import '../services/landmark_processor.dart';
 import '../services/prediction_smoother.dart';
 
-import '../services/voice_guide_service.dart';
 
 import '../services/word_labels.dart';
 
@@ -107,6 +108,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
         SignLanguage.psl => 'Urdu',
         SignLanguage.aslWords => 'ASL Words',
         SignLanguage.pslWords => 'PSL Words',
+        SignLanguage.gestures => 'Gestures',
       };
 
   Future<void> _checkAvailableModels() async {
@@ -212,9 +214,6 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   void _startTranslation() {
     _smoother.reset();
     _lastCommitted = '';
-    VoiceGuideService.instance.speak(
-        'Translation started. Hold a sign in front of the camera and I will '
-        'read each detected sign aloud.');
     setState(() { _isTranslating = true; _statusMessage = 'Scanning for hand...'; });
     // Analyse live preview frames (takePicture() costs ~3.5s per shot). The
     // _inFlight guard drops frames while two are already being analysed.
@@ -246,8 +245,6 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     _guidance.reset();
     _lastCommitted = '';
     if (_isTranslating && _translatedText.trim().isNotEmpty) {
-      VoiceGuideService.instance
-          .speak('Translation stopped. Your text so far is: $_translatedText');
       // Auto-save the session to History so it isn't lost if Save is forgotten.
       if (!_isSaved && _history.isSignedIn) _saveToHistory();
     }
@@ -364,6 +361,10 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
             String ch;
             if (_selectedLanguage == SignLanguage.psl) {
               ch = prediction.urduChar ?? smoothed.label;
+            } else if (_selectedLanguage == SignLanguage.gestures) {
+              // A whole word ("Victory"), added with a space before it.
+              final w = WordLabels.display('gest', smoothed.label);
+              ch = _translatedText.isEmpty || _translatedText.endsWith(' ') ? w : ' $w';
             } else if (smoothed.label == 'space' || smoothed.label == 'del') {
               ch = ''; // handled by on-screen buttons
             } else {
@@ -385,11 +386,6 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
               _lastCommitTime = now;
               _isSaved = false;
               _statusMessage = 'Added "$ch"';
-              // Voice Guidance: read the sign aloud (Urdu letters use their
-              // speakable class name, e.g. "Alif", since the TTS voice is EN).
-              VoiceGuideService.instance.speak(
-                  _selectedLanguage == SignLanguage.psl ? smoothed.label : ch,
-                  interrupt: false);
             } else if (ch.isNotEmpty) {
               _statusMessage = 'Detected "$ch"';
             }
@@ -420,7 +416,6 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
       _isSaved = false;
       _statusMessage = 'Added "$word"';
     });
-    VoiceGuideService.instance.speak(WordLabels.english(g.label), interrupt: false);
   }
 
   /// Clip classified but too uncertain: let the user pick from the top guesses.
@@ -454,7 +449,6 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
       _isSaved = false;
       _statusMessage = 'Changed to "$word"';
     });
-    VoiceGuideService.instance.speak(WordLabels.english(g.label), interrupt: false);
   }
 
   Future<void> _switchLanguage(SignLanguage lang) async {
@@ -506,6 +500,8 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
           if (_lastError.isNotEmpty) ...[TranslateErrorPanel(error: _lastError), const SizedBox(height: 10)],
           if (_isTranslating) ...[_buildCaptureControls(isDark), const SizedBox(height: 14)],
           _buildScanControls(),
+          const SizedBox(height: 10),
+          _buildAiSignButton(),
           if (_selectedLanguage.isWords) _buildAutoSentenceToggle(),
           const SizedBox(height: 20),
           _buildTranslationOutputCard(isDark),
@@ -545,7 +541,8 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
     const SizedBox(height: 8),
     Row(children: [
       _langChip(label: 'ASL Words', lang: SignLanguage.aslWords), const SizedBox(width: 8),
-      _langChip(label: 'PSL Words', lang: SignLanguage.pslWords),
+      _langChip(label: 'PSL Words', lang: SignLanguage.pslWords), const SizedBox(width: 8),
+      _langChip(label: 'Gestures', lang: SignLanguage.gestures),
     ]),
   ]);
 
@@ -559,7 +556,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
         child: Opacity(
           opacity: soon ? 0.55 : 1,
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: active ? Colors.white : const Color(0xFFC9CFE6), fontFamily: 'Poppins')),
+            Flexible(child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: active ? Colors.white : const Color(0xFFC9CFE6), fontFamily: 'Poppins'), overflow: TextOverflow.ellipsis, maxLines: 2)),
             if (soon) ...[
               const SizedBox(width: 4),
               Container(
@@ -602,11 +599,11 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF7567F8), Color(0xFF5646D8)]), borderRadius: BorderRadius.circular(20),
           boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))]),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
+      child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(_currentSign.toUpperCase(), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white, fontFamily: 'Poppins', letterSpacing: 2)),
         const SizedBox(width: 12),
         Text('${(_confidence * 100).toInt()}%', style: TextStyle(fontSize: 14, color: Colors.white.withValues(alpha: 0.8), fontFamily: 'Poppins')),
-      ]));
+      ])));
   }
 
   // ── Manual capture controls — user commits each letter, so accidental
@@ -772,6 +769,46 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
         top: BorderSide(color: AppColors.success.withValues(alpha: 0.8), width: 3),
         left: BorderSide(color: AppColors.success.withValues(alpha: 0.8), width: 3))))));
 
+  Future<void> _openAiSign() async {
+    if (_isTranslating) _stopTranslation();
+    await _stopFrameStream();
+    // Free the camera so the AI Sign screen can open it.
+    final old = _cameraController;
+    _cameraController = null;
+    setState(() => _isCameraReady = false);
+    await old?.dispose();
+    if (!mounted) return;
+    final psl = _selectedLanguage == SignLanguage.psl || _selectedLanguage == SignLanguage.pslWords;
+    final text = await Navigator.push<String>(
+        context, MaterialPageRoute(builder: (_) => AiSignScreen(psl: psl)));
+    if (!mounted) return;
+    if (_cameras.isNotEmpty) await _setupCameraController(_cameras[_selectedCameraIndex]);
+    if (text != null && text.trim().isNotEmpty && mounted) {
+      setState(() {
+        final cur = _translatedText;
+        _translatedText = cur.isEmpty || cur.endsWith(' ') ? '$cur$text' : '$cur $text';
+        _isSaved = false;
+      });
+    }
+  }
+
+  Widget _buildAiSignButton() => SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: _openAiSign,
+          icon: const Icon(Icons.psychology_alt_rounded),
+          label: Flexible(
+              child: Text('AI Sign (beta): unknown signs',
+                  overflow: TextOverflow.ellipsis, maxLines: 1)),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            foregroundColor: AppColors.primary,
+            side: BorderSide(color: AppColors.primary.withValues(alpha: 0.5)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          ),
+        ),
+      );
+
   Widget _buildAutoSentenceToggle() => SwitchListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
         dense: true,
@@ -798,8 +835,8 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
         child: Padding(padding: const EdgeInsets.symmetric(vertical: 18),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(_isTranslating ? Icons.stop_circle_rounded : Icons.auto_awesome_rounded, color: Colors.white, size: 24), const SizedBox(width: 10),
-            Text(_isTranslating ? 'Stop Translation' : 'Start Real-Time Translation',
-                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5, fontFamily: 'Poppins')),
+            Flexible(child: Text(_isTranslating ? 'Stop Translation' : 'Start Real-Time Translation',
+                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5, fontFamily: 'Poppins'), overflow: TextOverflow.ellipsis, maxLines: 2)),
           ])))));
 
   Widget _buildTranslationOutputCard(bool isDark) => TranslationOutputCard(

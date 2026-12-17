@@ -11,6 +11,8 @@ class WordLabels {
       !hidden.contains(label) && !(key == 'aslw' && weakAsl.contains(label));
 
   static const _english = {
+    'thumbs_up': 'Thumbs up',
+    'i_love_you': 'I love you',
     'thankyou': 'Thank you',
     'assalam-o-alaikum': 'Assalam-o-Alaikum',
     'donttouch': "Don't touch",
@@ -31,6 +33,11 @@ class WordLabels {
   };
 
   static const _urdu = {
+    // Gestures model (shown in the Gestures mode).
+    'phone': 'فون',
+    'victory': 'فتح',
+    'thumbs_up': 'ٹھیک ہے',
+    'i_love_you': 'آئی لو یو',
     'absolutely': 'بالکل',
     'aircrash': 'ہوائی حادثہ',
     'airplane': 'ہوائی جہاز',
@@ -102,6 +109,70 @@ class WordLabels {
     'who': 'کون',
     'you': 'آپ',
   };
+
+
+  /// Urdu meanings of the ASL words, used only by the Learn screens (the PSL
+  /// map above is what the recogniser and text-to-sign use).
+  static const _urduAsl = {
+    'bad': 'برا',
+    'boy': 'لڑکا',
+    'brother': 'بھائی',
+    'bye': 'خدا حافظ',
+    'car': 'گاڑی',
+    'dad': 'ابو',
+    'drink': 'پینا',
+    'find': 'ڈھونڈنا',
+    'fine': 'ٹھیک',
+    'finish': 'ختم',
+    'food': 'کھانا',
+    'girl': 'لڑکی',
+    'go': 'جانا',
+    'happy': 'خوش',
+    'hear': 'سننا',
+    'home': 'گھر',
+    'hot': 'گرم',
+    'later': 'بعد میں',
+    'like': 'پسند',
+    'listen': 'سنو',
+    'look': 'دیکھو',
+    'mad': 'غصہ',
+    'man': 'آدمی',
+    'milk': 'دودھ',
+    'mom': 'امی',
+    'morning': 'صبح',
+    'night': 'رات',
+    'no': 'نہیں',
+    'now': 'ابھی',
+    'person': 'شخص',
+    'please': 'براہ کرم',
+    'police': 'پولیس',
+    'read': 'پڑھنا',
+    'sad': 'اداس',
+    'see': 'دیکھنا',
+    'sick': 'بیمار',
+    'sleep': 'سونا',
+    'sleepy': 'نیند میں',
+    'talk': 'بات کرنا',
+    'thirsty': 'پیاسا',
+    'tomorrow': 'کل',
+    'wait': 'انتظار',
+    'why': 'کیوں',
+    'yes': 'جی ہاں',
+  };
+
+  /// Urdu meaning of [label], for either word set (null if none).
+  static String? urduAny(String label) => _urdu[label] ?? _urduAsl[label];
+
+  /// Name of a word in the app's current language (Learn screens).
+  static String localized(String label, {required bool urdu}) =>
+      urdu ? (urduAny(label) ?? english(label)) : english(label);
+
+  /// The same word in the other language, shown smaller underneath.
+  static String? alternate(String label, {required bool urdu}) {
+    final u = urduAny(label);
+    if (u == null) return null;
+    return urdu ? english(label) : u;
+  }
 
   /// "thankyou" → "Thank you".
   static String english(String label) {

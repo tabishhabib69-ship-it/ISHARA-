@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -891,7 +892,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       children: [
         Icon(icon, color: AppColors.secondary, size: 18),
         const SizedBox(width: 8),
-        Text(
+        Flexible(child: Text(
           title,
           style: TextStyle(
             fontSize: 17,
@@ -899,8 +900,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             color: isDark ? Colors.white : AppColors.darkBlue,
             fontFamily: 'Poppins',
             letterSpacing: -0.2,
-          ),
-        ),
+          ), overflow: TextOverflow.ellipsis, maxLines: 2)),
       ],
     );
   }
@@ -990,15 +990,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   const SizedBox(height: 10),
                   const Row(
                     children: [
-                      Text(
+                      Flexible(child: Text(
                         'Continue learning',
                         style: TextStyle(
                           color: AppColors.primary,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           fontFamily: 'Poppins',
-                        ),
-                      ),
+                        ), overflow: TextOverflow.ellipsis, maxLines: 2)),
                       SizedBox(width: 4),
                       Icon(Icons.arrow_forward_rounded,
                           color: AppColors.primary, size: 14),
@@ -1272,7 +1271,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   children: [
                     Row(
                       children: [
-                        Container(
+                        Flexible(
+                          child: Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
@@ -1283,6 +1283,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           ),
                           child: Text(
                             sign['label'] as String,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
@@ -1290,6 +1292,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               fontFamily: 'Poppins',
                             ),
                           ),
+                        ),
                         ),
                         const SizedBox(width: 8),
                         Container(
@@ -1327,15 +1330,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     const SizedBox(height: 10),
                     const Row(
                       children: [
-                        Text(
+                        Flexible(child: Text(
                           'Practice now',
                           style: TextStyle(
                             color: AppColors.primary,
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                             fontFamily: 'Poppins',
-                          ),
-                        ),
+                          ), overflow: TextOverflow.ellipsis, maxLines: 2)),
                         SizedBox(width: 4),
                         Icon(Icons.arrow_forward_rounded,
                             color: AppColors.primary, size: 14),

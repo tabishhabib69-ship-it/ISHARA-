@@ -59,10 +59,10 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyAvoZvnzgjOsWVofnBCrgXmTTgtHoJHMD8',
-    appId: '1:202400172268:android:ec699d46ebe061b802bdc9',
-    messagingSenderId: '202400172268',
-    projectId: 'signora-750d8',
-    storageBucket: 'signora-750d8.firebasestorage.app',
+    apiKey: 'AIzaSyAx20IDNvAcBpik3nFMg-Ub3wbA9CUTvPQ',
+    appId: '1:457301629647:android:83c23620407bba87a635ba',
+    messagingSenderId: '457301629647',
+    projectId: 'ishara-e7708',
+    storageBucket: 'ishara-e7708.firebasestorage.app',
   );
 }

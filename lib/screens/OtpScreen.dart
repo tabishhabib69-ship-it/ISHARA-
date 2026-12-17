@@ -1,5 +1,7 @@
+import '../l10n/app_lang.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'home_screen.dart';
 
 class OtpScreen extends StatefulWidget {
@@ -134,10 +136,11 @@ class _OtpScreenState extends State<OtpScreen> {
         centerTitle: true,
       ),
 
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 25),
+      body: Center(
+        child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 16),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
 
             const Text(
@@ -156,7 +159,7 @@ class _OtpScreenState extends State<OtpScreen> {
               maxLength: 6,
 
               decoration: InputDecoration(
-                hintText: "Enter OTP",
+                hintText: tl("Enter OTP"),
                 counterText: "",
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
@@ -186,6 +189,7 @@ class _OtpScreenState extends State<OtpScreen> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

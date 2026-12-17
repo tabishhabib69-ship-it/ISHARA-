@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter/services.dart';
 
 import '../data/emergency_phrases.dart';
@@ -6,7 +7,6 @@ import '../screens/emergency_card_screen.dart';
 import '../services/emergency_favorites_service.dart';
 import '../services/share_text_service.dart';
 import '../services/speech_controller.dart';
-import '../services/voice_guide_service.dart';
 import '../theme/app_colors.dart';
 import 'custom_error_ui.dart';
 import 'glass.dart';
@@ -55,12 +55,11 @@ class EmergencySpeaker extends ChangeNotifier {
   }
 }
 
-/// Copies [text] and confirms it on screen and (if on) by voice guidance.
+/// Copies [text] and confirms it on screen.
 Future<void> copyEmergencyText(BuildContext context, String text) async {
   await Clipboard.setData(ClipboardData(text: text));
   if (!context.mounted) return;
   CustomErrorUI.showSnackBar(context, 'Text copied', isError: false);
-  VoiceGuideService.instance.speak('Text copied.');
 }
 
 /// Share: WhatsApp / Instagram (existing sheet) or any other app.
@@ -333,11 +332,8 @@ class EmergencyPhraseTile extends StatelessWidget {
                             : 'Add to favorites',
                         highlight: fav ? const Color(0xFFFFD166) : null,
                         onTap: () async {
-                          final nowFav = await EmergencyFavoritesService
-                              .instance
+                          await EmergencyFavoritesService.instance
                               .toggle(phrase.id);
-                          VoiceGuideService.instance.speak(
-                              nowFav ? 'Added to favorites.' : 'Removed from favorites.');
                         },
                       );
                     },
@@ -385,12 +381,12 @@ class _BigButton extends StatelessWidget {
                 children: [
                   Icon(icon, color: fg, size: 30),
                   const SizedBox(width: 10),
-                  Text(label,
+                  Flexible(child: Text(label,
                       style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
                           fontFamily: 'Poppins',
-                          color: fg)),
+                          color: fg), overflow: TextOverflow.ellipsis, maxLines: 2)),
                 ],
               ),
             ),

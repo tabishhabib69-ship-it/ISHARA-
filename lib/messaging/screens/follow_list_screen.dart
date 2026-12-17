@@ -1,5 +1,7 @@
+import '../../l10n/app_lang.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../l10n/text.dart';
 
 import '../../theme/app_colors.dart';
 import '../../widgets/custom_error_ui.dart';
@@ -107,7 +109,7 @@ class _FollowListScreenState extends State<FollowListScreen> {
           _smallBtn('Follow back', busy,
               onTap: () => _run(p.uid, () => _social.follow(p.uid))),
         PopupMenuButton<String>(
-          tooltip: 'More',
+          tooltip: tl('More'),
           icon: Icon(Icons.more_vert_rounded, color: subColor(isDark)),
           onSelected: (_) =>
               _run(p.uid, () => _social.removeFollower(p.uid)),

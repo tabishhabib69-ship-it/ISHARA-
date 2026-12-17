@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../learning/curriculum.dart';
@@ -89,7 +91,7 @@ class _LearningPathScreenState extends State<LearningPathScreen> {
             children: [
               Row(children: [
                 IconButton(
-                  tooltip: 'Back',
+                  tooltip: tl('Back'),
                   icon: Icon(Icons.arrow_back_rounded, color: fg),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -269,7 +271,7 @@ class _LearningPathScreenState extends State<LearningPathScreen> {
       fg: fg,
       title: 'Daily goal',
       trailing: PopupMenuButton<int>(
-        tooltip: 'Change daily goal',
+        tooltip: tl('Change daily goal'),
         icon: Icon(Icons.tune_rounded, color: sub, size: 20),
         onSelected: _svc.setDailyGoal,
         itemBuilder: (_) => [
@@ -441,12 +443,12 @@ class _LearningPathScreenState extends State<LearningPathScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(children: [
-                          Text(lv.title,
+                          Flexible(child: Text(lv.title,
                               style: TextStyle(
                                   fontFamily: 'Poppins',
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13.5,
-                                  color: fg)),
+                                  color: fg), overflow: TextOverflow.ellipsis, maxLines: 2)),
                           if (lv.id == cur)
                             Container(
                               margin: const EdgeInsets.only(left: 8),

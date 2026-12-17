@@ -1,8 +1,11 @@
+import '../../l10n/app_lang.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../../l10n/text.dart';
 import 'package:flutter/services.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../services/speech_controller.dart';
 import '../../theme/app_colors.dart';
@@ -14,6 +17,9 @@ import '../models.dart';
 import '../social_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/gesture_compose.dart';
+import '../widgets/signs_sheet.dart';
+import '../sign_clip.dart';
+import 'sign_record_screen.dart';
 import 'user_profile_screen.dart';
 
 /// WhatsApp-style one-to-one chat with a connected user, with a prominent
@@ -33,6 +39,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final _focus = FocusNode();
   final _scroll = ScrollController();
   late final SpeechController _speech = SpeechController();
+
+  // Voice typing: speak and the words are typed into the message box.
+  final stt.SpeechToText _stt = stt.SpeechToText();
+  bool _sttReady = false;
+  bool _listening = false;
+  String _dictationBase = '';
 
   late final String _me = FirebaseAuth.instance.currentUser!.uid;
   late final String _convId = pairId(_me, widget.otherUid);
@@ -210,6 +222,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _typingRefresh?.cancel();
     _speech.removeListener(_onSpeech);
     _speech.dispose();
+    _stt.cancel();
     _input.dispose();
     _focus.dispose();
     _scroll.dispose();
@@ -297,6 +310,96 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// Record a sign as hand movement and send it; the other person sees it as
+  /// an animated hand (for people who cannot read or write).
+  Future<void> _sendSignClip() async {
+    if (!_canMessage) return;
+    _focus.unfocus();
+    setState(() => _emojiOpen = false);
+    final clip = await Navigator.push<SignClip>(
+      context,
+      MaterialPageRoute(
+          builder: (_) => SignRecordScreen(recipientName: _otherName)),
+    );
+    if (clip == null || !mounted) return;
+    final reply = _replyTo;
+    setState(() => _replyTo = null);
+    _chat
+        .sendSignClip(
+            convId: _convId,
+            other: widget.otherUid,
+            clip: clip.encode(),
+            replyTo: reply)
+        .catchError((Object e) {
+      if (mounted) {
+        CustomErrorUI.showSnackBar(
+            context, 'Message not sent: ${friendlyError(e)}');
+      }
+    });
+    if (_scroll.hasClients) {
+      _scroll.animateTo(0,
+          duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    }
+  }
+
+  /// Speak instead of typing: the recognised words fill the message box, so a
+  /// person who can talk can reach someone who reads signs (the other side
+  /// can then tap "Signs" on the message).
+  Future<void> _toggleMic() async {
+    if (!_canMessage) return;
+    if (_listening) {
+      await _stt.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    if (!_sttReady) {
+      _sttReady = await _stt.initialize(
+        onStatus: (s) {
+          if ((s == 'done' || s == 'notListening') && mounted) {
+            setState(() => _listening = false);
+          }
+        },
+        onError: (_) {
+          if (mounted) setState(() => _listening = false);
+        },
+      );
+      if (!_sttReady) {
+        if (mounted) {
+          CustomErrorUI.showSnackBar(context,
+              'Voice typing is not available. Allow the microphone and try again.');
+        }
+        return;
+      }
+    }
+    _focus.unfocus();
+    _dictationBase = _input.text;
+    setState(() {
+      _emojiOpen = false;
+      _listening = true;
+    });
+    await _stt.listen(
+      localeId: isUrdu ? 'ur_PK' : 'en_US',
+      listenFor: const Duration(seconds: 40),
+      pauseFor: const Duration(seconds: 4),
+      listenOptions: stt.SpeechListenOptions(
+          partialResults: true, cancelOnError: true),
+      onResult: (r) {
+        if (!mounted) return;
+        final sep = _dictationBase.isEmpty || _dictationBase.endsWith(' ')
+            ? ''
+            : ' ';
+        _input.text = '$_dictationBase$sep${r.recognizedWords}';
+        _input.selection = TextSelection.collapsed(offset: _input.text.length);
+        setState(() {});
+      },
+    );
+  }
+
+  void _showSigns(ChatMessage m) {
+    if (m.deleted || m.text.trim().isEmpty) return;
+    showSignsSheet(context, m.text);
+  }
+
   // ─── Message actions ──────────────────────────────────────────────────────
 
   Future<void> _speak(ChatMessage m) async {
@@ -350,6 +453,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             if (!m.deleted) ...[
               if (_canMessage) item('reply', Icons.reply_rounded, 'Reply'),
               item('copy', Icons.copy_rounded, 'Copy text'),
+              if (!m.isSign)
+                item('signs', Icons.sign_language_rounded, 'Show in signs'),
               item('listen', Icons.volume_up_rounded, 'Listen'),
             ],
             item('delete_me', Icons.delete_outline_rounded, 'Delete for me',
@@ -373,6 +478,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           if (mounted) {
             CustomErrorUI.showSnackBar(context, 'Copied', isError: false);
           }
+        case 'signs':
+          _showSigns(m);
         case 'listen':
           await _speak(m);
         case 'delete_me':
@@ -457,7 +564,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         titleWidget: _header(isDark),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'More options',
+            tooltip: tl('More options'),
             icon: Icon(Icons.more_vert_rounded, color: titleColor(isDark)),
             onSelected: _menu,
             itemBuilder: (_) => [
@@ -635,6 +742,20 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (m.isSign)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.sign_language_rounded,
+                  size: 14,
+                  color: mine ? AppColors.secondary : AppColors.primary),
+              const SizedBox(width: 4),
+              Text('Sign message',
+                  style: poppins(11,
+                      weight: FontWeight.w700,
+                      color: mine ? AppColors.secondary : AppColors.primary)),
+            ]),
+          ),
         if (m.fromGesture && !m.deleted)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
@@ -661,13 +782,35 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       fontStyle: FontStyle.italic)),
             ),
           ])
+        else if (m.isSign)
+          SignClipPlayer(key: ValueKey('clip_${m.id}'), data: m.signClip)
         else
           Text(m.text,
               style: poppins(16.5,
                   weight: FontWeight.w500, color: fg, height: 1.35)),
         const SizedBox(height: 4),
         Row(mainAxisSize: MainAxisSize.min, children: [
-          if (!mine && !m.deleted) ...[
+          if (!mine && !m.deleted && !m.isSign) ...[
+            Semantics(
+              button: true,
+              label: 'Show this message in sign language',
+              child: InkWell(
+                onTap: () => _showSigns(m),
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 2, 10, 2),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.sign_language_rounded,
+                        size: 18, color: AppColors.secondary),
+                    const SizedBox(width: 3),
+                    Text('Signs',
+                        style: poppins(11.5,
+                            weight: FontWeight.w700,
+                            color: AppColors.secondary)),
+                  ]),
+                ),
+              ),
+            ),
             Semantics(
               button: true,
               label: speaking ? 'Stop reading aloud' : 'Read message aloud',
@@ -816,6 +959,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               const SizedBox(width: 8),
               _signButton(),
               const SizedBox(width: 8),
+              _signClipButton(),
+              const SizedBox(width: 8),
               _sendButton(),
             ]),
             if (_emojiOpen) _EmojiPanel(onPick: _insertEmoji),
@@ -889,7 +1034,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           ),
         ),
         IconButton(
-          tooltip: 'Cancel reply',
+          tooltip: tl('Cancel reply'),
           icon: Icon(Icons.close_rounded, color: subColor(isDark)),
           onPressed: () => setState(() => _replyTo = null),
         ),
@@ -934,7 +1079,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             onChanged: _onTyping,
             style: poppins(15.5, color: titleColor(isDark)),
             decoration: InputDecoration(
-              hintText: 'Message',
+              hintText: tl('Message'),
               counterText: '',
               hintStyle: poppins(15, color: subColor(isDark)),
               border: InputBorder.none,
@@ -942,7 +1087,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
-        const SizedBox(width: 12),
+        IconButton(
+          tooltip: _listening ? 'Stop voice typing' : 'Speak to type',
+          icon: Icon(_listening ? Icons.mic_rounded : Icons.mic_none_rounded,
+              color: _listening ? AppColors.error : subColor(isDark)),
+          onPressed: _toggleMic,
+        ),
       ]),
     );
   }
@@ -965,6 +1115,30 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 height: 52,
                 child: Icon(Icons.front_hand_rounded,
                     color: AppColors.midnight, size: 26),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  /// Records a sign and sends it as an animated hand (no text needed).
+  Widget _signClipButton() => Semantics(
+        button: true,
+        label: 'Record a sign and send it as an animated hand',
+        child: Tooltip(
+          message: 'Send a sign (no reading needed)',
+          child: Material(
+            color: AppColors.primary,
+            shape: const CircleBorder(),
+            elevation: 3,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _sendSignClip,
+              child: const SizedBox(
+                width: 52,
+                height: 52,
+                child: Icon(Icons.sign_language_rounded,
+                    color: Colors.white, size: 26),
               ),
             ),
           ),
@@ -1130,7 +1304,7 @@ class _EmojiPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 230,
+      height: (MediaQuery.of(context).size.height * 0.32).clamp(150.0, 230.0),
       child: GridView.builder(
         padding: const EdgeInsets.only(top: 10),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(

@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import '../l10n/app_lang.dart';
+import 'package:flutter/material.dart' hide Text;
+import '../l10n/text.dart';
 import 'package:flutter/services.dart';
 
 import '../data/emergency_phrases.dart';
-import '../services/voice_guide_service.dart';
 import '../widgets/custom_error_ui.dart';
 import '../widgets/emergency_widgets.dart';
 
@@ -30,10 +31,6 @@ class _EmergencyCardScreenState extends State<EmergencyCardScreen> {
     });
     // Hide the status/navigation bars so the card fills the whole screen.
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      VoiceGuideService.instance.speak(
-          'Full screen card. ${widget.phrase.en}. Tap the close button to go back.');
-    });
   }
 
   @override
@@ -64,7 +61,7 @@ class _EmergencyCardScreenState extends State<EmergencyCardScreen> {
                     label: 'Close full screen card',
                     child: IconButton(
                       iconSize: 34,
-                      tooltip: 'Close',
+                      tooltip: tl('Close'),
                       icon: Icon(Icons.close_rounded, color: fg),
                       onPressed: () => Navigator.pop(context),
                     ),
