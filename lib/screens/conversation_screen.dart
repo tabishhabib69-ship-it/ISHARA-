@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../l10n/app_lang.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../l10n/text.dart';
@@ -6,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../messaging/widgets/signs_sheet.dart';
+import '../services/sentence_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass.dart';
 import '../widgets/custom_error_ui.dart';
@@ -35,6 +38,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   final TextEditingController _input = TextEditingController();
   final SpeechToText _stt = SpeechToText();
   final FlutterTts _tts = FlutterTts();
+  final SentenceService _sentences = SentenceService();
 
   bool _sttReady = false;
   bool _listening = false;
@@ -48,10 +52,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void initState() {
     super.initState();
     _tts.setSpeechRate(0.45);
+    _tts.awaitSpeakCompletion(true);
   }
 
   @override
   void dispose() {
+    _finishTimer?.cancel();
     _stt.cancel();
     _tts.stop();
     _scroll.dispose();
@@ -77,8 +83,22 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Future<void> _speak(String text) async {
     try {
+      if (_listening) {
+        await _stt.cancel();
+        _finishTimer?.cancel();
+        if (mounted) setState(() { _listening = false; _partial = ''; });
+      }
       await _tts.stop();
-      await _tts.setLanguage(_hasUrdu(text) ? 'ur-PK' : 'en-US');
+      var lang = _hasUrdu(text) ? 'ur-PK' : 'en-US';
+      if (lang == 'ur-PK' && await _tts.isLanguageAvailable(lang) != true) {
+        lang = 'en-US';
+        if (mounted) {
+          CustomErrorUI.showSnackBar(context,
+              'Urdu voice is not installed – install it in Text-to-speech settings');
+        }
+      }
+      await _tts.setLanguage(lang);
+      await _tts.setVolume(1.0);
       await _tts.speak(text);
     } catch (_) {}
   }
@@ -100,16 +120,82 @@ class _ConversationScreenState extends State<ConversationScreen> {
           builder: (_) => const CameraTranslateScreen(pickMode: true)),
     );
     if (text != null && text.trim().isNotEmpty) {
-      _add(text, true);
-      _speak(text.trim());
+      var msg = text.trim();
+      // Several loose sign words -> one proper sentence (AI, offline fallback).
+      if (msg.split(RegExp(r'\s+')).length > 1) {
+        try {
+          final r = await _sentences.build(msg);
+          if (r.text.isNotEmpty) msg = r.text;
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      _add(msg, true);
+      _speak(msg);
     }
   }
 
   // ─── Hearing side ─────────────────────────────────────────────────────────
 
+  Timer? _finishTimer;
+  String _lastWords = '';
+
+  /// Picks the recogniser locale that really exists on this phone.
+  Future<String?> _pickLocale() async {
+    try {
+      final locales = await _stt.locales();
+      final want = _urdu ? 'ur' : 'en';
+      final ids = locales.map((l) => l.localeId).toList();
+      for (final pref in _urdu ? ['ur_PK', 'ur-PK', 'ur_IN'] : ['en_US', 'en-US']) {
+        if (ids.contains(pref)) return pref;
+      }
+      for (final id in ids) {
+        if (id.toLowerCase().startsWith(want)) return id;
+      }
+      if (_urdu && mounted) {
+        CustomErrorUI.showSnackBar(context,
+            'Urdu speech recognition is not installed on this phone. Install it in Google app → Settings → Voice → Languages.');
+      }
+    } catch (_) {}
+    return null; // let the system use its default language
+  }
+
+  Future<bool> _ensureStt() async {
+    if (_sttReady) return true;
+    _sttReady = await _stt.initialize(
+      onStatus: (s) {
+        if ((s == 'done' || s == 'notListening') && mounted && _listening) {
+          // The final result can arrive just after this status – wait briefly.
+          _finishTimer?.cancel();
+          _finishTimer = Timer(const Duration(milliseconds: 600), _finishListening);
+        }
+      },
+      onError: (e) {
+        if (!mounted) return;
+        if (_lastWords.trim().isEmpty && _partial.trim().isEmpty) {
+          setState(() {
+            _listening = false;
+            _partial = '';
+          });
+          final quiet = e.errorMsg == 'error_no_match' ||
+              e.errorMsg == 'error_speech_timeout';
+          CustomErrorUI.showSnackBar(
+              context,
+              quiet
+                  ? "Couldn't hear anything – tap the mic and speak clearly"
+                  : 'Speech recognition error: ${e.errorMsg}');
+        } else {
+          _finishListening();
+        }
+      },
+    );
+    return _sttReady;
+  }
+
   Future<void> _toggleListen() async {
     if (_listening) {
       await _stt.stop();
+      _finishTimer?.cancel();
+      _finishTimer = Timer(const Duration(milliseconds: 700), _finishListening);
       return;
     }
     final mic = await Permission.microphone.request();
@@ -119,54 +205,53 @@ class _ConversationScreenState extends State<ConversationScreen> {
       }
       return;
     }
-    if (!_sttReady) {
-      _sttReady = await _stt.initialize(
-        onStatus: (s) {
-          if ((s == 'done' || s == 'notListening') && mounted && _listening) {
-            _finishListening();
-          }
-        },
-        onError: (e) {
-          if (mounted) {
-            setState(() {
-              _listening = false;
-              _partial = '';
-            });
-          }
-        },
-      );
-    }
-    if (!_sttReady) {
+    if (!await _ensureStt()) {
       if (mounted) {
         CustomErrorUI.showSnackBar(
             context, 'Speech recognition is not available on this phone');
       }
       return;
     }
+    await _tts.stop(); // never listen to our own voice
+    final locale = await _pickLocale();
+    _lastWords = '';
+    if (!mounted) return;
     setState(() {
       _listening = true;
       _partial = '';
     });
     await _stt.listen(
-      localeId: _urdu ? 'ur_PK' : 'en_US',
       listenOptions: SpeechListenOptions(
-          partialResults: true, listenMode: ListenMode.dictation),
+          localeId: locale,
+          listenFor: const Duration(minutes: 2),
+          pauseFor: const Duration(seconds: 3),
+          partialResults: true,
+          cancelOnError: false,
+          listenMode: ListenMode.dictation),
       onResult: (r) {
+        _lastWords = r.recognizedWords;
         if (mounted) setState(() => _partial = r.recognizedWords);
+        if (r.finalResult) {
+          _finishTimer?.cancel();
+          _finishTimer = Timer(const Duration(milliseconds: 150), _finishListening);
+        }
       },
     );
   }
 
   void _finishListening() {
-    final text = _partial;
+    _finishTimer?.cancel();
+    if (!mounted || !_listening) return;
+    final text = (_lastWords.isNotEmpty ? _lastWords : _partial).trim();
+    _lastWords = '';
     setState(() {
       _listening = false;
       _partial = '';
     });
+    if (text.isEmpty) return;
     _add(text, false);
-    if (_autoSigns && text.trim().isNotEmpty && mounted) {
-      showSignsSheet(context, text.trim());
-    }
+    // Hearing person's words -> signs for the Deaf person.
+    if (_autoSigns) showSignsSheet(context, text);
   }
 
   // ─── UI ───────────────────────────────────────────────────────────────────

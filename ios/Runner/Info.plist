@@ -45,7 +45,11 @@
 		<true/>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
-		<key>NSCameraUsageDescription</key>
+		<key>NSMicrophoneUsageDescription</key>
+	<string>Ishara listens to a hearing person and shows their words as signs.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Ishara converts speech to text and signs.</string>
+	<key>NSCameraUsageDescription</key>
 		<string>Camera access is required to translate sign language</string>
 		<key>UIStatusBarHidden</key>
 		<false/>
