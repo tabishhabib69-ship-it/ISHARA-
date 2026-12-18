@@ -54,6 +54,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
   int _inFlight = 0;
   _Verdict _verdict = _Verdict.none;
   DateTime? _lastWrongAt;
+  final Map<String, String> _urduByLabel = {}; // Roman label -> Urdu letter
   String _shown = ''; // what the user is actually showing (for "wrong")
 
   @override
@@ -131,6 +132,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
       final features = LandmarkProcessor.process(landmarks);
       if (features == null) return;
       final pred = await _inference.predictAsync(features);
+      if (pred.isValid && pred.urduChar != null) {
+        _urduByLabel[pred.label] = pred.urduChar!;
+      }
       final s = _smoother.update(
         label: pred.isValid ? pred.label : PredictionSmoother.uncertain,
         confidence: pred.confidence,
@@ -146,7 +150,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
         return;
       }
       final shown = widget.language == SignLanguage.psl
-          ? (pred.urduChar ?? s.label)
+          ? (_urduByLabel[s.label] ?? s.label)
           : s.label;
       final right = shown.toLowerCase() == widget.target.toLowerCase();
       if (right) HapticFeedback.lightImpact(); // once: the camera stops judging after this

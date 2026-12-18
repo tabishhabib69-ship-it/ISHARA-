@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart' hide Text;
 import '../l10n/text.dart';
+import '../l10n/app_lang.dart';
 import 'package:flutter/services.dart';
 import 'package:camera/camera.dart';
 
@@ -67,6 +68,9 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
   // Auto-add: the last sign committed to the sentence + when, so the same sign
   // held continuously isn't spammed and transitions don't double-commit.
   String _lastCommitted = '';
+  // Roman label -> Urdu letter, learned from valid frames. The vote winner is
+  // looked up here so the text never gets a Roman name or another frame's letter.
+  final Map<String, String> _urduByLabel = {};
   DateTime _lastCommitTime = DateTime.fromMillisecondsSinceEpoch(0);
   double _confidence = 0.0;
   bool _isSaved = false;
@@ -339,6 +343,9 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
       }
 
       final prediction = await _inferenceService.predictAsync(features);
+      if (prediction.isValid && prediction.urduChar != null) {
+        _urduByLabel[prediction.label] = prediction.urduChar!;
+      }
 
       // Feed this frame into the temporal majority-vote smoother. One frame is
       // NEVER trusted alone — a letter only surfaces once enough recent frames
@@ -360,7 +367,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
             // The character to commit (Urdu shows the actual glyph).
             String ch;
             if (_selectedLanguage == SignLanguage.psl) {
-              ch = prediction.urduChar ?? smoothed.label;
+              ch = _urduByLabel[smoothed.label] ?? ''; // Urdu glyph only, never the Roman name
             } else if (_selectedLanguage == SignLanguage.gestures) {
               // A whole word ("Victory"), added with a space before it.
               final w = WordLabels.display('gest', smoothed.label);
@@ -758,7 +765,7 @@ class _CameraTranslateScreenState extends State<CameraTranslateScreen> {
           decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(10)),
           child: Row(children: [
             const Icon(Icons.radar_rounded, color: AppColors.success, size: 11), const SizedBox(width: 6),
-            Expanded(child: Text(_statusMessage.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2, fontFamily: 'Poppins'), overflow: TextOverflow.ellipsis)),
+            Expanded(child: Text(isUrdu ? tl(_statusMessage) : _statusMessage.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2, fontFamily: 'Poppins'), overflow: TextOverflow.ellipsis)),
           ]))),
       ])));
   }

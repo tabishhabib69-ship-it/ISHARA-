@@ -53,6 +53,11 @@ class PredictionSmoother {
   final Queue<String> _labels = Queue<String>();
   final Queue<double> _confs = Queue<double>();
 
+  /// Consecutive unsure frames. After [_maxUnsureRun] the old votes are
+  /// dropped: the hand has moved on, so a stale letter must not lock in again.
+  int _unsureRun = 0;
+  static const int _maxUnsureRun = 2;
+
   // Defaults tuned for the app's still-photo capture cadence (~600ms/frame).
   // Python used 10/6 over 30fps video (~333ms); for slower stills we use a
   // smaller window so a steady sign locks in within ~2s instead of ~9s, while
@@ -80,6 +85,10 @@ class PredictionSmoother {
 
     // ── Below confidence floor (or model said "uncertain"): don't vote ────
     if (label == uncertain || confidence < confThreshold) {
+      if (++_unsureRun >= _maxUnsureRun) {
+        _labels.clear();
+        _confs.clear();
+      }
       return SmoothedPrediction(
           label: uncertain,
           confidence: confidence,
@@ -88,6 +97,7 @@ class PredictionSmoother {
     }
 
     // ── Add to sliding window ─────────────────────────────────────────────
+    _unsureRun = 0;
     _labels.addLast(label);
     _confs.addLast(confidence);
     if (_labels.length > bufferSize) {
@@ -118,7 +128,9 @@ class PredictionSmoother {
       }
     });
 
-    final bool stable = winnerVotes >= minVoteCount;
+    // The newest frame must back the winner too, so a letter that was only
+    // true a moment ago is not committed after the hand has changed sign.
+    final bool stable = winnerVotes >= minVoteCount && _labels.last == winner;
 
     // Average confidence of just the winning label's frames.
     double sum = 0.0;
@@ -144,6 +156,7 @@ class PredictionSmoother {
   /// Clear the window. Call when the hand leaves, on stop/start, or on
   /// language switch.
   void reset() {
+    _unsureRun = 0;
     _labels.clear();
     _confs.clear();
   }
